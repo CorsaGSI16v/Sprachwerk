@@ -1,3 +1,9 @@
+## 2.4.2
+- Kurze Namen bei Sätzen mit vielen Zahlen, vorhandene lange Namen werden beim Öffnen gekürzt
+- Fragen beantworten, auch mit zufälliger Antwort aus einer Sammlung
+- Simulation zeigt die Rückfrage nur noch, wenn sie eingeschaltet ist
+- Wartezeit direkt beim Anlegen und Einfügen wählbar
+
 ## 2.4.1
 - Neuer Name: Sprachwerk
 

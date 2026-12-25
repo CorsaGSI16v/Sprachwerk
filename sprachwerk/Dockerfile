@@ -1,5 +1,5 @@
 FROM python:3.13-alpine
-ARG BUILD_VERSION=2.4.1
+ARG BUILD_VERSION=2.4.2
 ARG BUILD_ARCH=aarch64
 LABEL io.hass.version="${BUILD_VERSION}" io.hass.type="app" io.hass.arch="${BUILD_ARCH}"
 WORKDIR /app
