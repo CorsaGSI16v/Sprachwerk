@@ -243,6 +243,16 @@ def report(body):
     return {"text": " ".join(str(template("{% set wetter = " + json.dumps(data) + " %}" + str(body.get("template", "")))).split())}
 
 
+def rooms():
+    """Bereiche, Reinigungsmodus-Auswahlfelder und ob HA einzelne Räume reinigen kann."""
+    areas = template("[{% for a in areas() %}{{ [a, area_name(a)] | to_json }}{{ '' if loop.last else ',' }}{% endfor %}]")
+    modes = template("[{% for s in states.select if 'vac_and_mop' in (s.attributes.options or []) %}"
+                     "{{ s.entity_id | to_json }}{{ '' if loop.last else ',' }}{% endfor %}]")
+    vac = next((d["services"] for d in ha("GET", "/services") if d["domain"] == "vacuum"), {})
+    return {"areas": sorted(areas, key=lambda a: a[1].lower()) if isinstance(areas, list) else [],
+            "modes": modes if isinstance(modes, list) else [], "can": "clean_area" in vac}
+
+
 def try_out(body):
     text = str(body.get("text", "")).strip()
     if not text:
@@ -439,6 +449,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, backups())
             elif p == "api/backup":
                 self.reply(200, one_backup(parse_qs(u.query).get("name", [""])[0]))
+            elif p == "api/rooms":
+                self.reply(200, rooms())
             elif p == "api/log":
                 self.reply(200, {"entries": LOG.entries, "problem": LOG.problem, "recording": RECORDINGS.is_dir()})
             elif p == "api/audio":

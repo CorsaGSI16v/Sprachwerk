@@ -1,3 +1,10 @@
+## 2.5.0
+- Stichwörter je Befehl: Kommen alle vor, startet der Befehl, egal was drumherum steht. Genauere Befehle gehen vor, „nicht“ und „kein“ verhindern den Start
+- Füllwörter wie „bitte“ und „jetzt“ gelten in allen Sätzen, änderbar in den Einstellungen
+- Räume saugen: „Sauge das Wohnzimmer“ reinigt nur diesen Raum
+- Passt ein Satz nur fast, zeigt der Editor den ähnlichsten Befehl und die unbekannten Wörter
+- Beschreibung mit Bild, Logo und Symbol im App-Store
+
 ## 2.4.2
 - Kurze Namen bei Sätzen mit vielen Zahlen, vorhandene lange Namen werden beim Öffnen gekürzt
 - Fragen beantworten, auch mit zufälliger Antwort aus einer Sammlung

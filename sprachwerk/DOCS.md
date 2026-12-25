@@ -34,3 +34,15 @@ Dann wird alles aufgenommen, was nach dem Aktivierungswort gesagt wird. Informie
 Braucht Chrome oder Edge und Home Assistant per HTTPS. Die Erkennung läuft über den Dienst des Browsers.
 
 Enthält js-yaml (MIT) und Material Design Icons (Apache 2.0).
+
+## Füllwörter und Stichwörter
+Füllwörter (Einstellungen) dürfen in jedem Satz am Anfang, nach dem ersten Wort und am Ende stehen.
+
+Stichwörter trägst du beim Befehl ein, höchstens drei. Kommen alle vor, startet der Befehl. Ein genau passender Satz oder ein Befehl mit mehr Stichwörtern geht vor.
+
+Speech-to-Phrase erkennt nur Sätze, die es gelernt hat. Freie Wörter um ein Stichwort herum versteht es deshalb nicht zuverlässig. Bei getippten Sätzen und bei Whisper funktionieren sie. Für Speech-to-Phrase helfen Füllwörter und eigene Sätze.
+
+Wähle keine Stichwörter wie „Licht“: Damit würdest du auch die eingebauten Sätze von Home Assistant abfangen.
+
+## Räume saugen
+Ordne einmalig in den Einstellungen des Saugroboters (Zahnrad) die Segmente den Bereichen zu. Danach legst du über „Befehl hinzufügen“ und „Räume saugen“ die Befehle an.
