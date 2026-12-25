@@ -1,0 +1,49 @@
+## 2.4.1
+- Neuer Name: Sprachwerk
+
+## 2.4.0
+- „Sag Bescheid, wenn die Waschmaschine fertig ist“
+- Wecker und Erinnerungen, die auch einen Neustart überstehen
+- Befehle als Vorlage teilen und übernehmen, ohne eigene Gerätenamen
+
+## 2.3.0
+- Anschlussbefehle: nach „Schalte das Licht ein“ genügt „heller“, „mach es aus“ oder „auf dreißig“
+- Zeitfenster je Befehl, einzeln und insgesamt abschaltbar
+
+## 2.2.0
+- Bericht zusammenstellen: Wetter, Termine, offene Fenster und Messwerte in einer Antwort
+- „Mach das rückgängig“ stellt den Zustand vor dem letzten Befehl wieder her
+- Einstellungen an einer Stelle
+
+## 2.1.0
+- Szenen aufnehmen: Geräte einstellen, Zustand festhalten, fertig ist der Befehl
+- Musik wird leiser, während der Satellit zuhört, nur in dessen Raum
+
+## 2.0.0
+- Protokoll: nicht verstandene Sätze ansehen, auf Wunsch anhören und daraus Befehle machen, dazu das Tempo jedes Schritts
+- Rückfrage vor heiklen Befehlen
+- Befehle ein- und ausschalten
+- Zeitangaben wie „in dreißig Minuten“
+- Nutzung zählen, Top 5 oder Top 10 als Knöpfe fürs Dashboard
+
+## 1.5.0
+- Synonyme, die in allen Befehlen gelten
+
+## 1.4.0
+- Alle passenden Befehle für ein Gerät auf einmal anlegen
+- Befehlsliste filtern
+
+## 1.3.0
+- Standardbefehle zum Auswählen (Schalte, Öffne, Stelle, Wechsle, Zeige, Starte und weitere)
+- Eingänge, Klangmodi und Auswahlfelder werden aus Home Assistant angeboten
+- Kameras in der Geräteliste
+
+## 1.2.0
+- Keine Gerätenamen oder Befehle mehr im Code, alles kommt aus Home Assistant
+- Vorlage für Lautstärke-Befehle mit Geräteauswahl
+
+## 1.1.0
+- Zahlen aus dem Satz (Lautstärke, Helligkeit, Temperatur, Position)
+
+## 1.0.0
+- Erste Version

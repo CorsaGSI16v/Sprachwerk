@@ -1,0 +1,31 @@
+name: Sprachwerk
+version: "2.4.1"
+slug: sprachwerk
+description: Sprachbefehle grafisch anlegen, prüfen und direkt in Home Assistant speichern
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:account-voice
+panel_title: Sprachwerk
+panel_admin: true
+homeassistant_api: true
+map:
+  - type: homeassistant_config
+    read_only: false
+    path: /homeassistant
+  - type: share
+    read_only: false
+    path: /share
+options:
+  speech_to_phrase_neu_starten: true
+  protokoll: true
+  aufnahmen_tage: 14
+schema:
+  speech_to_phrase_neu_starten: bool
+  protokoll: bool
+  aufnahmen_tage: int(0,365)
+  speech_to_phrase_slug: str?

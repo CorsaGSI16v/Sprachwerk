@@ -1,0 +1,495 @@
+"""Sprachwerk: kleiner Dienst zwischen Editor und Home Assistant.
+
+Schreibt nur /homeassistant/packages/sprachbefehle.yaml. Nur Standardbibliothek.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import threading
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+try:
+    from websockets.sync.client import connect
+except ImportError:  # Protokoll entfällt, der Editor läuft trotzdem
+    connect = None
+
+API = os.environ.get("HA_API", "http://supervisor/core/api")
+WS = os.environ.get("HA_WS", "ws://supervisor/core/websocket")
+TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
+CONFIG = Path(os.environ.get("CONFIG_DIR", "/homeassistant"))
+DATA = Path(os.environ.get("DATA_DIR", "/data"))
+WWW = Path(__file__).parent / "www"
+# Ingress kommt immer von dieser Adresse, alles andere wird abgewiesen.
+ALLOWED = set(os.environ.get("ALLOWED_IPS", "172.30.32.2").split(","))
+FILE = CONFIG / "packages" / "sprachbefehle.yaml"
+BACKUPS = DATA / "sicherungen"
+LOGFILE = DATA / "protokoll.json"
+AUDIO = DATA / "aufnahmen"
+RECORDINGS = Path(os.environ.get("RECORDINGS_DIR", "/share/assist_pipeline"))
+KEEP = 30
+LOCK = threading.Lock()
+TYPES = {".html": "text/html", ".js": "text/javascript"}
+DOMAINS = ["light", "switch", "cover", "climate", "media_player", "scene", "script", "vacuum", "select",
+           "button", "fan", "remote", "input_boolean", "assist_satellite", "sensor", "binary_sensor",
+           "weather", "number", "input_number", "camera", "calendar"]
+
+
+class Problem(Exception):
+    def __init__(self, text, code=400):
+        super().__init__(text)
+        self.code = code
+
+
+def ha(method, path, body=None, timeout=60):
+    data = json.dumps(body).encode() if body is not None else (b"{}" if method == "POST" else None)
+    req = urllib.request.Request(API + path, data=data, method=method, headers={
+        "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read().decode()
+    except urllib.error.HTTPError as e:
+        raise Problem(f"Home Assistant meldet Fehler {e.code}: {e.read().decode(errors='replace')[:300]}", 502)
+    except OSError as e:
+        raise Problem(f"Home Assistant ist nicht erreichbar ({e}).", 502)
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return raw
+
+
+def template(text):
+    return ha("POST", "/template", {"template": text})
+
+
+def read():
+    return FILE.read_text("utf-8") if FILE.exists() else None
+
+
+def rev(text):
+    return hashlib.sha256(text.encode()).hexdigest()[:16] if text is not None else "neu"
+
+
+def options():
+    try:
+        return json.loads((DATA / "options.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def packages_on():
+    """Hinweis, ob Paketdateien eingebunden sind. Liest nur, ändert nichts."""
+    try:
+        text = (CONFIG / "configuration.yaml").read_text("utf-8")
+    except OSError:
+        return False
+    return bool(re.search(r"^\s+packages:\s*\S", text, re.M) or re.search(r"^homeassistant:\s*!include", text, re.M))
+
+
+def write(text):
+    FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = FILE.with_name(".sprachbefehle.tmp")
+    tmp.write_text(text, "utf-8")
+    os.replace(tmp, FILE)
+
+
+def restore(old):
+    if old is None:
+        FILE.unlink(missing_ok=True)
+    else:
+        write(old)
+
+
+def backup(text):
+    BACKUPS.mkdir(parents=True, exist_ok=True)
+    (BACKUPS / (time.strftime("%Y-%m-%d_%H-%M-%S") + ".yaml")).write_text(text, "utf-8")
+    for f in sorted(BACKUPS.glob("*.yaml"))[:-KEEP]:
+        f.unlink()
+
+
+def check():
+    return ha("POST", "/config/core/check_config", timeout=180)
+
+
+def restart_stp():
+    opt = options()
+    if not opt.get("speech_to_phrase_neu_starten", True):
+        return False, "Automatischer Neustart ist ausgeschaltet. Starte Speech-to-Phrase selbst neu."
+    slug = opt.get("speech_to_phrase_slug")
+    if not slug:
+        found = template("{% for s in states.update if 'speech-to-phrase' in (s.attributes.title or s.name) | lower "
+                         "%}{{ s.attributes.entity_picture }} {% endfor %}")
+        m = re.search(r"/(?:addons|apps)/([a-z0-9_-]+)/", str(found))
+        slug = m.group(1) if m else "core_speech-to-phrase"
+    services = next((d["services"] for d in ha("GET", "/services") if d["domain"] == "hassio"), {})
+    if "app_restart" in services:
+        ha("POST", "/services/hassio/app_restart", {"app": slug}, 180)
+    elif "addon_restart" in services:
+        ha("POST", "/services/hassio/addon_restart", {"addon": slug}, 180)
+    else:
+        return False, "Neustart nicht möglich. Starte Speech-to-Phrase selbst neu."
+    return True, "Speech-to-Phrase neu gestartet. Es lernt die Sätze jetzt, das dauert einen Moment."
+
+
+def save(body):
+    text = body.get("yaml")
+    if not isinstance(text, str) or not text.strip():
+        raise Problem("Es kam kein Inhalt an.")
+    with LOCK:
+        old = read()
+        if body.get("rev") != rev(old):
+            raise Problem("Die Datei wurde inzwischen an anderer Stelle geändert. Exportiere deinen Stand, "
+                          "lade die Seite neu und importiere ihn wieder.", 409)
+        steps = []
+        if old is not None:
+            backup(old)
+            steps.append([True, "Vorherigen Stand gesichert"])
+        write(text)
+        try:
+            res = check()
+        except Exception:
+            restore(old)
+            raise
+        if res.get("result") != "valid":
+            restore(old)
+            before = check()
+            if before.get("result") != "valid":
+                raise Problem("Nicht gespeichert: Deine Home-Assistant-Konfiguration hat schon ohne diese Datei einen "
+                              f"Fehler. Behebe ihn zuerst: {before.get('errors')}")
+            raise Problem(f"Nicht gespeichert, der alte Stand ist wieder da. Home Assistant meldet: {res.get('errors')}")
+        steps.append([True, "Konfiguration geprüft und gespeichert"])
+        if res.get("warnings"):
+            steps.append([False, "Warnung von Home Assistant: " + str(res["warnings"])[:600]])
+        new = rev(text)
+
+    # Ab hier ist gespeichert. Fehler werden gemeldet, aber nicht mehr zurückgerollt.
+    try:
+        ha("POST", "/services/script/reload")
+        ha("POST", "/services/automation/reload")
+        steps.append([True, "Automationen und Skripte neu geladen"])
+        mark = 'unique_id: "sprachbefehle_editor_'
+        want = mark in text
+        if want or mark in (old or ""):
+            if any(d["domain"] == "template" and "reload" in d["services"] for d in ha("GET", "/services")):
+                ha("POST", "/services/template/reload")
+                steps.append([True, "Zählung, Dashboard-Knöpfe und Erinnerungen aktualisiert"])
+            elif want:
+                steps.append([False, "Für Zählung, Dashboard-Knöpfe und Erinnerungen starte Home Assistant einmal neu. Danach nicht mehr nötig."])
+        hub = re.sub(r"[^\w-]", "", str(body.get("hub", "")))
+        state = ""
+        for _ in range(5):
+            state = str(template("{{ states.automation | selectattr('attributes.id', 'defined') | "
+                                 f"selectattr('attributes.id', 'eq', '{hub}') | map(attribute='state') | first | default('') }}}}")).strip()
+            if state == "on":
+                break
+            time.sleep(1)
+        if state == "off":
+            steps.append([False, "Die Automation „Sprachbefehle Verteiler“ ist ausgeschaltet. Schalte sie in Home Assistant ein."])
+        elif state != "on":
+            steps.append([False, "Home Assistant kennt die Befehle noch nicht. " + (
+                "Starte Home Assistant einmal neu." if packages_on() else
+                "Trage in der configuration.yaml unter homeassistant: die Zeile „packages: !include_dir_named packages“ "
+                "ein und starte Home Assistant neu.")])
+    except Problem as e:
+        steps.append([False, "Gespeichert, aber nicht neu geladen. " + str(e)])
+    if body.get("train"):
+        try:
+            steps.append(list(restart_stp()))
+        except Problem as e:
+            steps.append([False, "Speech-to-Phrase wurde nicht neu gestartet. " + str(e)])
+    return {"rev": new, "steps": steps}
+
+
+def entities():
+    out = template("[{% for s in states if s.domain in " + json.dumps(DOMAINS) + " %}{{ [s.entity_id, s.name, "
+                   "area_name(s.entity_id) or '', s.state] | to_json }}{{ '' if loop.last else ',' }}{% endfor %}]")
+    if not isinstance(out, list):
+        raise Problem("Die Geräteliste konnte nicht gelesen werden.", 502)
+    return out
+
+
+def attributes(entity):
+    """Nur die Listen, die der Editor zur Auswahl braucht."""
+    if not re.fullmatch(r"[a-z_]+\.[a-z0-9_]+", entity):
+        raise Problem("Ungültiger Gerätename.")
+    a = ha("GET", "/states/" + entity).get("attributes", {})
+    return {k: a[k] for k in ("source_list", "sound_mode_list", "options", "device_class", "zaehler", "liste") if a.get(k)}
+
+
+def snapshot(body):
+    """Aktueller Zustand ausgewählter Geräte für „Szene aufnehmen“."""
+    keep = ("brightness", "color_mode", "color_temp_kelvin", "rgb_color", "current_position", "temperature",
+            "source", "source_list", "volume_level")
+    want = set(body.get("entities", [])[:100])
+    return {s["entity_id"]: {"state": s["state"], "attributes": {k: v for k, v in s["attributes"].items() if k in keep}}
+            for s in ha("GET", "/states") if s["entity_id"] in want}
+
+
+def report(body):
+    """Vorschau eines Berichts mit echten Werten."""
+    w, data = str(body.get("weather") or ""), {}
+    if re.fullmatch(r"weather\.[a-z0-9_]+", w):
+        try:
+            data = ha("POST", "/services/weather/get_forecasts?return_response", {"entity_id": w, "type": "daily"})["service_response"]
+        except (Problem, KeyError, TypeError):
+            data = {}
+    return {"text": " ".join(str(template("{% set wetter = " + json.dumps(data) + " %}" + str(body.get("template", "")))).split())}
+
+
+def try_out(body):
+    text = str(body.get("text", "")).strip()
+    if not text:
+        raise Problem("Gib einen Satz ein.")
+    r = ha("POST", "/conversation/process", {"text": text, "language": "de"}).get("response", {})
+    return {"ok": r.get("response_type") != "error",
+            "speech": r.get("speech", {}).get("plain", {}).get("speech", "")}
+
+
+class Log:
+    """Liest die letzten Sprachanfragen aus Home Assistant und merkt sich, was nicht geklappt hat."""
+
+    REASONS = {"stt-no-text-recognized": "Die Spracherkennung hat keinen passenden Satz gefunden.",
+               "no_intent_match": "Der Satz passt zu keinem Befehl.",
+               "no_valid_targets": "Kein passendes Gerät gefunden oder nicht freigegeben.",
+               "failed_to_handle": "Der Befehl wurde erkannt, die Ausführung schlug fehl.",
+               "duplicate_wake_up_detected": None, "wake-word-timeout": None}
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.problem = ""
+        try:
+            self.entries = json.loads(LOGFILE.read_text("utf-8"))
+        except (OSError, ValueError):
+            self.entries = []
+        self.seen = {e["id"] for e in self.entries}
+
+    def store(self):
+        tmp = LOGFILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.entries, ensure_ascii=False), "utf-8")
+        os.replace(tmp, LOGFILE)
+
+    def clear(self):
+        with self.lock:
+            self.entries = []
+            self.store()
+            shutil.rmtree(AUDIO, ignore_errors=True)
+
+    @staticmethod
+    def seconds(ev, a, b):
+        try:
+            t = [time_of(next(e for e in ev if e["type"] == x)["timestamp"]) for x in (a, b)]
+            return round(max(0, t[1] - t[0]), 2)
+        except (StopIteration, KeyError, ValueError):
+            return None
+
+    def parse(self, rid, ev):
+        by = {e["type"]: e.get("data") or {} for e in ev}
+        if "run-end" not in by:
+            return None
+        text = by.get("stt-end", {}).get("stt_output", {}).get("text") or by.get("intent-start", {}).get("intent_input") or ""
+        resp = by.get("intent-end", {}).get("intent_output", {}).get("response", {})
+        code = by.get("error", {}).get("code") or (resp.get("data", {}).get("code") if resp.get("response_type") == "error" else "")
+        if code in self.REASONS and self.REASONS[code] is None:
+            return None
+        if not code and not resp:
+            return None
+        end = next((x for x in ("tts-end", "intent-end") if x in by), "")
+        return {"id": rid, "time": time_of(ev[0]["timestamp"]), "text": text.strip(), "ok": not code,
+                "reason": "" if not code else self.REASONS.get(code) or by.get("error", {}).get("message") or code,
+                "answer": resp.get("speech", {}).get("plain", {}).get("speech", ""),
+                "stt": self.seconds(ev, "stt-vad-end", "stt-end"), "intent": self.seconds(ev, "intent-start", "intent-end"),
+                "tts": self.seconds(ev, "tts-start", "tts-end"), "total": self.seconds(ev, "stt-vad-end", end), "audio": False}
+
+    def keep_audio(self, entry):
+        """Passende Aufnahme zu einem Fehlversuch aufheben (die letzten 100)."""
+        if not RECORDINGS.is_dir():
+            return
+        best = min(((abs(f.stat().st_mtime - entry["time"]), f) for f in RECORDINGS.rglob("01_stt-*.wav")), default=(99, None))
+        if best[0] <= 20:
+            AUDIO.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(best[1], AUDIO / (entry["id"] + ".wav"))
+            entry["audio"] = True
+            for f in sorted(AUDIO.glob("*.wav"), key=lambda f: f.stat().st_mtime)[:-100]:
+                f.unlink()
+
+    @staticmethod
+    def tidy():
+        """Home Assistant löscht seine Aufnahmen nie. Nur dessen Dateien im Aufnahmeordner werden entfernt."""
+        days = options().get("aufnahmen_tage", 14)
+        if not days or not RECORDINGS.is_dir():
+            return
+        for f in RECORDINGS.rglob("0?_*.wav"):
+            if re.fullmatch(r"0[01]_(wake|stt)-.*\.wav", f.name) and time.time() - f.stat().st_mtime > days * 86400:
+                f.unlink(missing_ok=True)
+
+    def run(self):
+        while True:
+            try:
+                if options().get("protokoll", True):
+                    self.problem = ""
+                    self.poll()
+                else:
+                    self.problem = "Das Protokoll ist in den Addon-Optionen ausgeschaltet."
+            except Exception as e:  # noqa: BLE001 - z. B. während HA neu startet
+                self.problem = "Protokoll gerade nicht lesbar: " + str(e)[:200]
+            time.sleep(60)
+
+    def poll(self):
+        with connect(WS, max_size=16_000_000, open_timeout=20) as ws:
+            json.loads(ws.recv(timeout=20))
+            ws.send(json.dumps({"type": "auth", "access_token": TOKEN}))
+            if json.loads(ws.recv(timeout=20))["type"] != "auth_ok":
+                raise Problem("Anmeldung an Home Assistant fehlgeschlagen.")
+            n = 0
+
+            def ask(kind, **kw):
+                nonlocal n
+                n += 1
+                ws.send(json.dumps({"id": n, "type": kind, **kw}))
+                while True:
+                    m = json.loads(ws.recv(timeout=30))
+                    if m.get("id") == n and m["type"] == "result":
+                        if not m["success"]:
+                            raise Problem(m["error"]["message"])
+                        return m["result"]
+
+            last_tidy = 0
+            while options().get("protokoll", True):
+                for pl in ask("assist_pipeline/pipeline/list")["pipelines"]:
+                    for run in ask("assist_pipeline/pipeline_debug/list", pipeline_id=pl["id"])["pipeline_runs"]:
+                        rid = re.sub(r"[^\w-]", "", run["pipeline_run_id"])
+                        if rid in self.seen:
+                            continue
+                        ev = ask("assist_pipeline/pipeline_debug/get", pipeline_id=pl["id"], pipeline_run_id=run["pipeline_run_id"])["events"]
+                        if not any(e["type"] == "run-end" for e in ev):
+                            continue
+                        self.seen.add(rid)
+                        entry = self.parse(rid, ev)
+                        if entry:
+                            if not entry["ok"]:
+                                self.keep_audio(entry)
+                            with self.lock:
+                                self.entries = sorted([*self.entries, entry], key=lambda e: -e["time"])[:500]
+                                self.store()
+                if time.time() - last_tidy > 3600:
+                    last_tidy = time.time()
+                    self.tidy()
+                time.sleep(float(os.environ.get("POLL", "20")))
+
+
+def time_of(iso):
+    return datetime.fromisoformat(iso).timestamp()
+
+
+LOG = None
+
+
+def backups():
+    return [f.stem for f in sorted(BACKUPS.glob("*.yaml"), reverse=True)] if BACKUPS.exists() else []
+
+
+def one_backup(name):
+    if not re.fullmatch(r"\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d", name) or not (BACKUPS / (name + ".yaml")).exists():
+        raise Problem("Diese Sicherung gibt es nicht.", 404)
+    return {"yaml": (BACKUPS / (name + ".yaml")).read_text("utf-8")}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, code, data, kind="application/json"):
+        raw = data if isinstance(data, bytes) else json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind if kind.startswith("audio") else kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def handle_safe(self, fn):
+        if self.client_address[0] not in ALLOWED:
+            return self.reply(403, {"error": "Nur über Home Assistant erreichbar."})
+        try:
+            fn()
+        except Problem as e:
+            self.reply(e.code, {"error": str(e)})
+        except BrokenPipeError:
+            pass
+        except Exception as e:  # noqa: BLE001 - Dienst soll weiterlaufen
+            print("Fehler:", repr(e))
+            self.reply(500, {"error": "Unerwarteter Fehler: " + str(e)})
+
+    def do_GET(self):
+        def run():
+            u = urlparse(self.path)
+            p = u.path.lstrip("/")
+            if p == "api/state":
+                t = read()
+                self.reply(200, {"yaml": t, "rev": rev(t), "packages": packages_on()})
+            elif p == "api/entities":
+                self.reply(200, entities())
+            elif p == "api/attributes":
+                self.reply(200, attributes(parse_qs(u.query).get("entity", [""])[0]))
+            elif p == "api/backups":
+                self.reply(200, backups())
+            elif p == "api/backup":
+                self.reply(200, one_backup(parse_qs(u.query).get("name", [""])[0]))
+            elif p == "api/log":
+                self.reply(200, {"entries": LOG.entries, "problem": LOG.problem, "recording": RECORDINGS.is_dir()})
+            elif p == "api/audio":
+                name = parse_qs(u.query).get("id", [""])[0]
+                f = AUDIO / (name + ".wav")
+                if not re.fullmatch(r"[\w-]+", name) or not f.exists():
+                    raise Problem("Aufnahme nicht gefunden.", 404)
+                self.reply(200, f.read_bytes(), "audio/wav")
+            elif p in ("", "index.html", "js-yaml.min.js"):
+                f = WWW / (p or "index.html")
+                self.reply(200, f.read_bytes(), TYPES[f.suffix])
+            else:
+                self.reply(404, {"error": "Nicht gefunden"})
+        self.handle_safe(run)
+
+    def do_POST(self):
+        def run():
+            if self.headers.get_content_type() != "application/json":
+                raise Problem("Falsches Format.", 415)
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 3_000_000:
+                raise Problem("Die Datei ist zu groß.", 413)
+            body = json.loads(self.rfile.read(n) or b"{}")
+            p = urlparse(self.path).path.lstrip("/")
+            if p == "api/save":
+                self.reply(200, save(body))
+            elif p == "api/report":
+                self.reply(200, report(body))
+            elif p == "api/snapshot":
+                self.reply(200, snapshot(body))
+            elif p == "api/log/clear":
+                LOG.clear()
+                self.reply(200, {"ok": True})
+            elif p == "api/test":
+                self.reply(200, try_out(body))
+            else:
+                self.reply(404, {"error": "Nicht gefunden"})
+        self.handle_safe(run)
+
+    def log_message(self, fmt, *args):
+        if self.command == "POST":
+            print(time.strftime("%H:%M:%S"), fmt % args)
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "8099"))
+    DATA.mkdir(parents=True, exist_ok=True)
+    LOG = Log()
+    if connect:
+        threading.Thread(target=LOG.run, daemon=True).start()
+    else:
+        LOG.problem = "Das Protokoll ist nicht verfügbar, ein Baustein fehlt."
+    print("Sprachwerk läuft. Datei:", FILE)
+    ThreadingHTTPServer(("", port), Handler).serve_forever()

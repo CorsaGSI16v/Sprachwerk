@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Sprachwerk</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Farben wie Home Assistant. Läuft der Editor in der Seitenleiste, übernimmt er das eingestellte Theme. */
+:root{color-scheme:light;--bg:#fafafa;--card:#fff;--ink:#141414;--soft:#5e5e5e;--line:#e0e0e0;--mist:#f0f0f0;--green:#009ac7;--on:#fff;--bad:#c62828;--bar:#fff;--bartxt:#141414}
+:root.dark{color-scheme:dark;--bg:#111;--card:#1c1c1c;--ink:#e1e1e1;--soft:#a5a5a5;--line:#383838;--mist:#2a2a2a;--bad:#ff8a80;--bar:#1c1c1c;--bartxt:#e1e1e1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,Noto,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:400;line-height:1.2;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:40px;padding:0 16px;border:0;border-radius:20px;background:color-mix(in srgb,var(--green) 16%,var(--card));color:var(--ink);font-weight:500;font-size:14px;cursor:pointer}
+button:hover{background:color-mix(in srgb,var(--green) 26%,var(--card))}button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--green);color:var(--on)}button.main:hover{background:color-mix(in srgb,var(--green) 86%,#000)}
+input,textarea,select{width:100%;min-height:48px;padding:10px 14px;border:0;border-bottom:1px solid var(--soft);border-radius:4px 4px 0 0;background:var(--mist)}
+input:focus,textarea:focus,select:focus{outline:0;border-bottom:2px solid var(--green)}
+input[type=checkbox],input[type=radio]{accent-color:var(--green)}
+textarea{resize:vertical}.code,pre{font-family:ui-monospace,Consolas,monospace}
+label{display:block;font-size:14px;color:var(--soft);margin-top:12px}label>input,label>textarea,label>select{margin-top:4px;color:var(--ink);font-size:16px}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+[hidden]{display:none!important}.ic{width:24px;height:24px;fill:currentColor;flex:none;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{position:sticky;top:0;z-index:5;background:var(--bar);color:var(--bartxt);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+header h1{font-size:20px;margin-right:auto}header .i{width:44px;height:44px;padding:10px;border-radius:50%;background:none;color:inherit}header .i:hover{background:var(--mist)}
+header .main{display:flex;gap:8px;align-items:center;margin-left:8px}
+#warn{background:color-mix(in srgb,#ffa600 22%,var(--card));padding:12px 16px}#warn code{overflow-wrap:anywhere}
+#probe{padding:16px 16px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:center;max-width:1300px;margin:auto}#probe input{background:var(--card)}
+@media(max-width:640px){#probe{grid-template-columns:minmax(0,1fr)}}
+main{display:grid;grid-template-columns:300px minmax(0,1fr);max-width:1400px;margin:auto;min-height:70vh}
+nav{padding:22px 18px 40px max(16px,3vw)}
+.root{display:inline-block;background:var(--green);color:#0b0b10;font-weight:600;border-radius:22px;padding:9px 18px}
+#list{list-style:none;margin:0 0 0 20px;padding:12px 0 0;border-left:3px solid var(--green)}
+#list li{position:relative;padding:4px 0 4px 20px}#list li::before{content:"";position:absolute;left:0;top:50%;width:20px;border-top:3px solid var(--green)}
+#list button{width:100%;text-align:left;padding:9px 12px;line-height:1.3}
+#list button[aria-current=true]{background:var(--green);color:#0b0b10;border-color:var(--green);font-weight:600}
+#list small{display:block;font-size:13px;color:var(--bad)}#list [aria-current=true] small{color:#0b0b10}
+#flow{background:var(--mist);padding:26px max(16px,2.5vw) 80px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:20px}.top label{flex:1 1 220px;margin:0}
+.tree{max-width:820px;margin:auto}
+.node{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.node[draggable=true]{cursor:grab}.node.drag{opacity:.4}
+.node .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.node .txt{flex:1 1 200px}
+.node b{display:block;font-weight:600}.node span{color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+.tools{display:flex;gap:2px;flex:none}.tools button{padding:0;width:40px;border-color:transparent;background:none;font-size:18px}.tools button:hover{background:var(--mist)}
+.say{border:2px solid var(--green)}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips i{font-style:normal;background:var(--mist);border-radius:14px;padding:3px 11px;font-size:14px}
+.slot{height:52px;display:grid;place-items:center;position:relative}.slot::before{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:3px solid var(--green);margin-left:-1.5px}
+.slot button{position:relative;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:var(--card);border:2px solid var(--green);font-size:20px;line-height:1}
+.slot button::after{content:"";position:absolute;inset:-8px}
+.slot.over button{background:var(--green);transform:scale(1.35)}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;margin-top:12px}
+.split>div{border:1px dashed var(--line);border-radius:10px;padding:10px;background:var(--mist)}.split h3{font-size:16px;text-align:center}
+.end{width:max-content;margin:auto;background:var(--ink);color:var(--bg);border-radius:20px;padding:7px 18px;font-size:14px}
+.note{color:var(--bad);font-size:14px;margin:8px 0 0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}nav{padding:18px 16px}#list{max-height:290px;overflow-y:auto}}
+.par{border:2px dashed var(--green)}.lane{display:flex;align-items:center;justify-content:center;gap:4px}.lane button{border:0;background:none;width:40px;padding:0}
+.with{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.with>:first-child{flex:1 1 200px}
+.mic[aria-pressed=true]{background:#b3261e;color:#fff;border-color:#b3261e}
+.found{list-style:none;margin:10px 0 0;padding:0;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px}.found h3{font-size:15px;padding:12px 12px 6px;background:var(--mist)}
+.found button{width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:8px 12px;line-height:1.35}.found button:hover{background:var(--mist)}.found small{display:block;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.todo{margin:8px 0;padding-left:22px}.todo li{padding:2px 0}.todo button{border:0;background:none;color:var(--bad);min-width:44px}
+.sim{margin:14px 0 0;padding:0;list-style:none}.sim li{display:grid;grid-template-columns:62px minmax(0,1fr) minmax(0,34%);gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);line-height:1.35}
+.sim time{font-weight:600;font-variant-numeric:tabular-nums}.sim .bar{height:12px;background:var(--mist);border-radius:6px;position:relative}.sim .bar i{position:absolute;top:0;bottom:0;min-width:6px;background:var(--green);border-radius:6px}.sim .bad{color:var(--bad)}.sim small{display:block;color:var(--soft);font-size:13px}
+.answer{background:var(--green);color:#0b0b10;border-radius:14px 14px 14px 2px;padding:10px 16px;width:fit-content;font-weight:600;margin-top:12px}
+.hits{list-style:none;padding:0;margin:10px 0}.hits button{width:100%;text-align:left;padding:9px 12px;margin-bottom:6px;line-height:1.35}.hits small{display:block;color:var(--bad);font-size:14px}
+fieldset{border:0;padding:0;margin:14px 0 0}legend{padding:0;font-weight:600}.pick{display:inline-flex;align-items:center;gap:8px;font-size:16px;color:var(--ink);margin:4px 18px 0 0;min-height:44px}.pick input{width:22px;min-height:22px;margin:0}
+dialog{border:0;border-radius:14px;padding:22px;width:min(640px,calc(100vw - 32px));max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#07130dbb}
+dialog h2{font-size:26px;margin-bottom:10px}dialog p{margin:6px 0}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:12px}.pal button{text-align:left;padding:10px 12px;line-height:1.3}.pal small{display:block;color:var(--soft);font-size:13px}
+pre{background:var(--mist);padding:12px;border-radius:8px;overflow:auto;max-height:45vh;font-size:13px;margin:10px 0}
+#toast{position:fixed;inset:auto auto 22px 50%;margin:0;transform:translateX(-50%);background:#0b0b10;color:#fff;border:1px solid #2b5440;padding:11px 18px;border-radius:10px;max-width:calc(100vw - 32px);z-index:9}
+
+/* Abweichungen im HA-Stil */
+main{max-width:1300px;gap:16px;padding:16px;align-items:start}
+nav,.node,.split>div,dialog{border-radius:12px}
+nav{background:var(--card);border:1px solid var(--line);padding:16px;position:sticky;top:76px;max-height:calc(100vh - 92px);overflow-y:auto}
+#flow{background:none;padding:0 0 80px}.root{display:none}
+#list{border:0;margin:0;padding:0}#list li{padding:0}#list li::before{display:none}
+#list button{display:flex;gap:14px;align-items:center;background:none;border-radius:8px;min-height:48px;font-size:15px;font-weight:400}#list button:hover{background:var(--mist)}
+#list button .ic{color:var(--soft)}
+#list button[aria-current=true]{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green);font-weight:500}#list [aria-current=true] .ic{color:var(--green)}#list [aria-current=true] small{color:var(--bad)}
+.node{padding:12px 16px}.node b{font-weight:500}.say{border:1px solid var(--line)}.say>.ti{display:flex;gap:14px;align-items:center}.say>.ti .ic,.node .head>.ic{color:var(--soft)}
+.node.act .head>.ic,.say>.ti .ic{color:var(--green)}
+.tools button{width:40px;height:40px;padding:8px;color:var(--soft);border-radius:50%}
+.slot{height:48px}.slot::before{border-left-width:2px;border-color:var(--line);margin-left:-1px}.slot button{border:1px solid var(--line);background:var(--card);color:var(--green);display:grid;place-items:center}.slot button .ic{width:20px;height:20px}.slot.over button{color:var(--on)}
+.split>div{border-style:solid;background:var(--bg)}.par{border:1px solid var(--line)}.lane button{color:var(--soft);display:grid;place-items:center}
+.end{background:var(--mist);color:var(--soft)}
+.chips i{border:1px solid var(--line);background:none}
+dialog{border-radius:24px;padding:24px;background:var(--card)}dialog::backdrop{background:#0008}dialog h2{font-size:24px}.btns{gap:8px}
+.found button,.pal button,.hits button{border-radius:0;background:none;font-weight:400;font-size:15px}.found button:hover{background:var(--mist)}.pal button,.hits button{border-radius:12px;border:1px solid var(--line)}.pal button:hover{background:var(--mist)}
+.answer{color:var(--on);border-radius:18px 18px 18px 4px;font-weight:400}.answer.live{background:var(--mist);color:var(--ink)}
+.std{max-height:56vh;overflow:auto}.std button{display:flex;gap:12px;align-items:center}.std .ic{color:var(--green)}
+.syn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) 44px;gap:4px 8px;align-items:center;margin-top:10px}.syn button{padding:10px;background:none;color:var(--soft)}.syn small{grid-column:1/-1;color:var(--soft);font-size:13px}
+.flags{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}.tip{margin:4px 0;font-size:14px;color:var(--soft)}#list .off{opacity:.55}
+.use{list-style:none;padding:0}.use li{display:grid;grid-template-columns:minmax(0,1fr) 30% 44px;gap:10px;align-items:center;padding:5px 0}.use .bar{height:10px;border-radius:5px;background:var(--mist);overflow:hidden}.use i{display:block;height:100%;background:var(--green)}.use b{text-align:right;font-weight:500}
+.logrow{padding:10px 12px;border-bottom:1px solid var(--line)}.logrow small{display:block;color:var(--soft);font-size:13px}.logrow .btns button{width:auto;border:0;border-radius:20px;padding:0 16px;font-size:14px;font-weight:500;background:color-mix(in srgb,var(--green) 16%,var(--card))}.logrow .bad{color:var(--bad)}.logrow b{font-weight:500}.logrow audio{width:100%;height:40px;margin-top:8px}
+#lf{margin-bottom:10px}.all{max-height:44vh}.row{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:4px 12px;border-bottom:1px solid var(--line)}.row .pick{flex:1 1 220px;margin:0}.row>input{flex:1 1 150px;width:auto}
+.todo button{color:var(--bad)}.mic{display:inline-flex;gap:8px;align-items:center}.mic[aria-pressed=true]{background:#db4437;color:#fff}
+#toast{background:#323232;color:#fff;border:0;border-radius:8px}
+.steps{list-style:none;padding:0;margin:14px 0}.steps li{padding:9px 0;border-top:1px solid var(--line)}.steps .no{color:var(--bad)}
+progress{width:100%;accent-color:var(--green)}
+@media(max-width:860px){main{padding:12px}nav{position:static;max-height:none}}
+</style></head><body>
+<header><h1>Sprachwerk</h1>
+<button class="i" id="undo" title="Rückgängig" aria-label="Rückgängig"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z"/></svg></button><button class="i" id="checkall" title="Befehle prüfen" aria-label="Befehle prüfen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M0.41,13.41L6,19L7.41,17.58L1.83,12M22.24,5.58L11.66,16.17L7.5,12L6.07,13.41L11.66,19L23.66,7M18,7L16.59,5.58L10.24,11.93L11.66,13.34L18,7Z"/></svg></button><button class="i" id="syns" title="Synonyme" aria-label="Synonyme"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.81,2C4.83,2.09 4,3 4,4V20C4,21.05 4.95,22 6,22H18C19.05,22 20,21.05 20,20V4C20,2.89 19.1,2 18,2H12V9L9.5,7.5L7,9V2H6C5.94,2 5.87,2 5.81,2M12,13H13A1,1 0 0,1 14,14V18H13V16H12V18H11V14A1,1 0 0,1 12,13M12,14V15H13V14H12M15,15H18V16L16,19H18V20H15V19L17,16H15V15Z"/></svg></button><button hidden id="duck" title="Leiser beim Zuhören" aria-label="Leiser beim Zuhören"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7,9V15H11L16,20V4L11,9H7Z"/></svg></button><button class="i" id="settings" title="Einstellungen" aria-label="Einstellungen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></svg></button><button class="i" id="usage" title="Nutzung und Dashboard" aria-label="Nutzung und Dashboard"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22,21H2V3H4V19H6V10H10V19H12V6H16V19H18V14H22V21Z"/></svg></button><button class="i" id="log" title="Protokoll" aria-label="Protokoll"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.11V5C21 3.9 20.11 3 19 3H14.82C14.4 1.84 13.3 1 12 1S9.6 1.84 9.18 3H5C3.9 3 3 3.9 3 5V19C3 20.11 3.9 21 5 21H11.11C12.37 22.24 14.09 23 16 23C19.87 23 23 19.87 23 16C23 14.09 22.24 12.37 21 11.11M12 3C12.55 3 13 3.45 13 4S12.55 5 12 5 11 4.55 11 4 11.45 3 12 3M6 7H18V9H6V7M9.08 17H6V15H9.08C9.03 15.33 9 15.66 9 16S9.03 16.67 9.08 17M6 13V11H11.11C10.5 11.57 10.04 12.25 9.68 13H6M16 21C13.24 21 11 18.76 11 16S13.24 11 16 11 21 13.24 21 16 18.76 21 16 21M16.5 16.25L19.36 17.94L18.61 19.16L15 17V12H16.5V16.25Z"/></svg></button><button class="i" id="devices" title="Geräte neu laden" aria-label="Geräte neu laden"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z"/></svg></button><button class="i" id="backups" title="Sicherungen" aria-label="Sicherungen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3"/></svg></button><button class="i" id="open" title="Importieren" aria-label="Importieren"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14,12L10,8V11H2V13H10V16M20,18V6C20,4.89 19.1,4 18,4H6A2,2 0 0,0 4,6V9H6V6H18V18H6V15H4V18A2,2 0 0,0 6,20H18A2,2 0 0,0 20,18Z"/></svg></button><button class="i" id="export" title="Exportieren" aria-label="Exportieren"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M23,12L19,8V11H10V13H19V16M1,18V6C1,4.89 1.9,4 3,4H15A2,2 0 0,1 17,6V9H15V6H3V18H15V15H17V18A2,2 0 0,1 15,20H3A2,2 0 0,1 1,18Z"/></svg></button><button id="save" class="main"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z"/></svg><span>Speichern</span></button></header>
+<div id="warn" hidden></div>
+<div id="probe"><input id="say" aria-label="Satz ausprobieren" placeholder="Satz ausprobieren, z. B. Schalte das Radio ein"><output id="sayout" for="say"></output></div>
+<main><nav aria-label="Befehle"><input id="lf" type="search" aria-label="Befehle filtern" placeholder="Befehle filtern" hidden><ul id="list"></ul><div class="btns"><button id="add" class="main">Befehl hinzufügen</button></div></nav>
+<section id="flow" aria-label="Ablauf"></section></main>
+<dialog id="dlg"></dialog><dialog id="dlg2"></dialog><div id="toast" popover="manual" role="status" hidden></div><datalist id="ents"></datalist><datalist id="acts"></datalist>
+
+<script src="js-yaml.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), Y=window.jsyaml;
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(a.startsWith('on'))e.addEventListener(a.slice(2),v);else if(a in e&&a!=='list')e[a]=v;else e.setAttribute(a,v)}e.append(...k.flat().filter(x=>x!=null&&x!==false));return e};
+const arr=x=>x==null?[]:Array.isArray(x)?x:[x];
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const IC={up:'M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z',down:'M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z',par:'M16,4.5V7H5V9H16V11.5L19.5,8M16,12.5V15H5V17H16V19.5L19.5,16',edit:'M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z',del:'M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z',plus:'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z',mic:'M12,2A3,3 0 0,1 15,5V11A3,3 0 0,1 12,14A3,3 0 0,1 9,11V5A3,3 0 0,1 12,2M19,11C19,14.53 16.39,17.44 13,17.93V21H11V17.93C7.61,17.44 5,14.53 5,11H7A5,5 0 0,0 12,16A5,5 0 0,0 17,11H19Z',save:'M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z',undo:'M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z',check:'M0.41,13.41L6,19L7.41,17.58L1.83,12M22.24,5.58L11.66,16.17L7.5,12L6.07,13.41L11.66,19L23.66,7M18,7L16.59,5.58L10.24,11.93L11.66,13.34L18,7Z',refresh:'M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z',imp:'M14,12L10,8V11H2V13H10V16M20,18V6C20,4.89 19.1,4 18,4H6A2,2 0 0,0 4,6V9H6V6H18V18H6V15H4V18A2,2 0 0,0 6,20H18A2,2 0 0,0 20,18Z',exp:'M23,12L19,8V11H10V13H19V16M1,18V6C1,4.89 1.9,4 3,4H15A2,2 0 0,1 17,6V9H15V6H3V18H15V15H17V18A2,2 0 0,1 15,20H3A2,2 0 0,1 1,18Z',hist:'M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3',light:'M12,2A7,7 0 0,0 5,9C5,11.38 6.19,13.47 8,14.74V17A1,1 0 0,0 9,18H15A1,1 0 0,0 16,17V14.74C17.81,13.47 19,11.38 19,9A7,7 0 0,0 12,2M9,21A1,1 0 0,0 10,22H14A1,1 0 0,0 15,21V20H9V21Z',switch:'M18.4 1.6C18 1.2 17.5 1 17 1H7C6.5 1 6 1.2 5.6 1.6C5.2 2 5 2.5 5 3V21C5 21.5 5.2 22 5.6 22.4C6 22.8 6.5 23 7 23H17C17.5 23 18 22.8 18.4 22.4C18.8 22 19 21.5 19 21V3C19 2.5 18.8 2 18.4 1.6M16 7C16 7.6 15.6 8 15 8H9C8.4 8 8 7.6 8 7V5C8 4.4 8.4 4 9 4H15C15.6 4 16 4.4 16 5V7Z',cover:'M3 4H21V8H19V20H17V8H7V20H5V8H3V4M8 9H16V11H8V9M8 12H16V14H8V12M8 15H16V17H8V15M8 18H16V20H8V18Z',climate:'M16.95,16.95L14.83,14.83C15.55,14.1 16,13.1 16,12C16,11.26 15.79,10.57 15.43,10L17.6,7.81C18.5,9 19,10.43 19,12C19,13.93 18.22,15.68 16.95,16.95M12,5C13.57,5 15,5.5 16.19,6.4L14,8.56C13.43,8.21 12.74,8 12,8A4,4 0 0,0 8,12C8,13.1 8.45,14.1 9.17,14.83L7.05,16.95C5.78,15.68 5,13.93 5,12A7,7 0 0,1 12,5M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12C22,6.47 17.5,2 12,2Z',media_player:'M14,10A3,3 0 0,0 11,13A3,3 0 0,0 14,16A3,3 0 0,0 17,13A3,3 0 0,0 14,10M14,18A5,5 0 0,1 9,13A5,5 0 0,1 14,8A5,5 0 0,1 19,13A5,5 0 0,1 14,18M14,2A2,2 0 0,1 16,4A2,2 0 0,1 14,6A2,2 0 0,1 12,4A2,2 0 0,1 14,2M19,0H9A2,2 0 0,0 7,2V18A2,2 0 0,0 9,20H19A2,2 0 0,0 21,18V2A2,2 0 0,0 19,0M5,22H17V24H5A2,2 0 0,1 3,22V4H5',scene:'M17.5,12A1.5,1.5 0 0,1 16,10.5A1.5,1.5 0 0,1 17.5,9A1.5,1.5 0 0,1 19,10.5A1.5,1.5 0 0,1 17.5,12M14.5,8A1.5,1.5 0 0,1 13,6.5A1.5,1.5 0 0,1 14.5,5A1.5,1.5 0 0,1 16,6.5A1.5,1.5 0 0,1 14.5,8M9.5,8A1.5,1.5 0 0,1 8,6.5A1.5,1.5 0 0,1 9.5,5A1.5,1.5 0 0,1 11,6.5A1.5,1.5 0 0,1 9.5,8M6.5,12A1.5,1.5 0 0,1 5,10.5A1.5,1.5 0 0,1 6.5,9A1.5,1.5 0 0,1 8,10.5A1.5,1.5 0 0,1 6.5,12M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A1.5,1.5 0 0,0 13.5,19.5C13.5,19.11 13.35,18.76 13.11,18.5C12.88,18.23 12.73,17.88 12.73,17.5A1.5,1.5 0 0,1 14.23,16H16A5,5 0 0,0 21,11C21,6.58 16.97,3 12,3Z',script:'M17.8,20C17.4,21.2 16.3,22 15,22H5C3.3,22 2,20.7 2,19V18H5L14.2,18C14.6,19.2 15.7,20 17,20H17.8M19,2C20.7,2 22,3.3 22,5V6H20V5C20,4.4 19.6,4 19,4C18.4,4 18,4.4 18,5V18H17C16.4,18 16,17.6 16,17V16H5V5C5,3.3 6.3,2 8,2H19M8,6V8H15V6H8M8,10V12H14V10H8Z',vacuum:'M12,2C14.65,2 17.19,3.06 19.07,4.93L17.65,6.35C16.15,4.85 14.12,4 12,4C9.88,4 7.84,4.84 6.35,6.35L4.93,4.93C6.81,3.06 9.35,2 12,2M3.66,6.5L5.11,7.94C4.39,9.17 4,10.57 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,10.57 19.61,9.17 18.88,7.94L20.34,6.5C21.42,8.12 22,10.04 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12C2,10.04 2.58,8.12 3.66,6.5M12,6A6,6 0 0,1 18,12C18,13.59 17.37,15.12 16.24,16.24L14.83,14.83C14.08,15.58 13.06,16 12,16C10.94,16 9.92,15.58 9.17,14.83L7.76,16.24C6.63,15.12 6,13.59 6,12A6,6 0 0,1 12,6M12,8A1,1 0 0,0 11,9A1,1 0 0,0 12,10A1,1 0 0,0 13,9A1,1 0 0,0 12,8Z',select:'M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z',button:'M13 5C15.21 5 17 6.79 17 9C17 10.5 16.2 11.77 15 12.46V11.24C15.61 10.69 16 9.89 16 9C16 7.34 14.66 6 13 6S10 7.34 10 9C10 9.89 10.39 10.69 11 11.24V12.46C9.8 11.77 9 10.5 9 9C9 6.79 10.79 5 13 5M20 20.5C19.97 21.32 19.32 21.97 18.5 22H13C12.62 22 12.26 21.85 12 21.57L8 17.37L8.74 16.6C8.93 16.39 9.2 16.28 9.5 16.28H9.7L12 18V9C12 8.45 12.45 8 13 8S14 8.45 14 9V13.47L15.21 13.6L19.15 15.79C19.68 16.03 20 16.56 20 17.14V20.5M20 2H4C2.9 2 2 2.9 2 4V12C2 13.11 2.9 14 4 14H8V12L4 12L4 4H20L20 12H18V14H20V13.96L20.04 14C21.13 14 22 13.09 22 12V4C22 2.9 21.11 2 20 2Z',fan:'M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z',remote:'M12,0C8.96,0 6.21,1.23 4.22,3.22L5.63,4.63C7.26,3 9.5,2 12,2C14.5,2 16.74,3 18.36,4.64L19.77,3.23C17.79,1.23 15.04,0 12,0M7.05,6.05L8.46,7.46C9.37,6.56 10.62,6 12,6C13.38,6 14.63,6.56 15.54,7.46L16.95,6.05C15.68,4.78 13.93,4 12,4C10.07,4 8.32,4.78 7.05,6.05M12,15A2,2 0 0,1 10,13A2,2 0 0,1 12,11A2,2 0 0,1 14,13A2,2 0 0,1 12,15M15,9H9A1,1 0 0,0 8,10V22A1,1 0 0,0 9,23H15A1,1 0 0,0 16,22V10A1,1 0 0,0 15,9Z',persistent_notification:'M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21',notify:'M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21',delay:'M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z',wait:'M6,2H18V8H18V8L14,12L18,16V16H18V22H6V16H6V16L10,12L6,8V8H6V2M16,16.5L12,12.5L8,16.5V20H16V16.5M12,11.5L16,7.5V4H8V7.5L12,11.5M10,6H14V6.75L12,8.75L10,6.75V6Z',if:'M14,4L16.29,6.29L13.41,9.17L14.83,10.59L17.71,7.71L20,10V4M10,4H4V10L6.29,7.71L11,12.41V20H13V11.59L7.71,6.29',raw:'M8,3A2,2 0 0,0 6,5V9A2,2 0 0,1 4,11H3V13H4A2,2 0 0,1 6,15V19A2,2 0 0,0 8,21H10V19H8V14A2,2 0 0,0 6,12A2,2 0 0,0 8,10V5H10V3M16,3A2,2 0 0,1 18,5V9A2,2 0 0,0 20,11H21V13H20A2,2 0 0,0 18,15V19A2,2 0 0,1 16,21H14V19H16V14A2,2 0 0,1 18,12A2,2 0 0,1 16,10V5H14V3H16Z',assist_satellite:'M9,5A4,4 0 0,1 13,9A4,4 0 0,1 9,13A4,4 0 0,1 5,9A4,4 0 0,1 9,5M9,15C11.67,15 17,16.34 17,19V21H1V19C1,16.34 6.33,15 9,15M16.76,5.36C18.78,7.56 18.78,10.61 16.76,12.63L15.08,10.94C15.92,9.76 15.92,8.23 15.08,7.05L16.76,5.36M20.07,2C24,6.05 23.97,12.11 20.07,16L18.44,14.37C21.21,11.19 21.21,6.65 18.44,3.63L20.07,2Z',homeassistant:'M12,3L2,12H5V20H19V12H22L12,3M12,8.5C14.34,8.5 16.46,9.43 18,10.94L16.8,12.12C15.58,10.91 13.88,10.17 12,10.17C10.12,10.17 8.42,10.91 7.2,12.12L6,10.94C7.54,9.43 9.66,8.5 12,8.5M12,11.83C13.4,11.83 14.67,12.39 15.6,13.3L14.4,14.47C13.79,13.87 12.94,13.5 12,13.5C11.06,13.5 10.21,13.87 9.6,14.47L8.4,13.3C9.33,12.39 10.6,11.83 12,11.83M12,15.17C12.94,15.17 13.7,15.91 13.7,16.83C13.7,17.75 12.94,18.5 12,18.5C11.06,18.5 10.3,17.75 10.3,16.83C10.3,15.91 11.06,15.17 12,15.17Z',talk:'M17,11H15V9H17M13,11H11V9H13M9,11H7V9H9M20,2H4A2,2 0 0,0 2,4V22L6,18H20A2,2 0 0,0 22,16V4C22,2.89 21.1,2 20,2Z',play:'M8,5.14V19.14L19,12.14L8,5.14Z',camera:'M6.03 12.03L8.03 15.5L5.5 18.68L2 12.62L6.03 12.03M17 18V15.29C17.88 14.9 18.5 14.03 18.5 13C18.5 12.43 18.3 11.9 17.97 11.5L19.94 10.35C20.95 9.76 21.3 8.47 20.71 7.46L19.33 5.06C18.74 4.05 17.45 3.7 16.44 4.28L8.31 9C7.36 9.53 7.03 10.75 7.58 11.71L9.08 14.31C9.63 15.26 10.86 15.59 11.81 15.04L13.69 13.96C13.94 14.55 14.41 15.03 15 15.29V18C15 19.1 15.9 20 17 20H22V18H17Z'};
+const ic=k=>{const v=document.createElementNS('http://www.w3.org/2000/svg','svg'),q=document.createElementNS('http://www.w3.org/2000/svg','path');v.setAttribute('viewBox','0 0 24 24');v.setAttribute('class','ic');v.setAttribute('aria-hidden','true');q.setAttribute('d',IC[k]||IC.raw);v.append(q);return v};
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;try{t.hidePopover()}catch{}t.hidden=false;try{t.showPopover()}catch{}clearTimeout(tt);tt=setTimeout(()=>{try{t.hidePopover()}catch{}t.hidden=true},5000)};
+
+/* ---------- YAML: HA-Tags wie !secret bleiben erhalten ---------- */
+class Tag{constructor(t,v){this.t=t;this.v=v}}
+const SCHEMA=Y.DEFAULT_SCHEMA.extend([new Y.Type('!',{kind:'scalar',multi:true,construct:(d,t)=>new Tag(t,d),instanceOf:Tag,representName:o=>o.t,represent:o=>o.v})]);
+const load=s=>Y.load(s,{schema:SCHEMA});
+const dump=o=>Y.dump(o,{schema:SCHEMA,lineWidth:-1,noRefs:true,forceQuotes:true,quotingType:'"'});
+const HEAD='# Vom Sprachwerk geschrieben. Eigene Kommentare gehen beim Speichern verloren.\n# Sprachbefehle fuer Home Assistant (Paket)\n# Ablage: /config/packages/sprachbefehle.yaml\n# Die id im Verteiler ist immer der Name des Skripts, das starten soll.\n\n';
+
+/* ---------- Modell ---------- */
+let rev='',saved=null,savedCmds='',blocked=false;const live={};
+let doc,cur=0,openStep=null,hist=[],last='';
+const hub=d=>arr(d.automation).find(a=>/trigger\.id/.test(JSON.stringify(a.actions??a.action??''))&&/script\.turn_on/.test(JSON.stringify(a.actions??a.action??'')));
+const emptyDoc=()=>({automation:[{id:'sprachbefehle_verteiler',alias:'Sprachbefehle Verteiler',mode:'parallel',triggers:[],conditions:[],actions:[{set_conversation_response:'Okay.'},{action:'script.turn_on',target:{entity_id:'{{ trigger.id }}'}}]}],script:{}});
+const cmds=()=>hub(doc).triggers;
+const isTalk=t=>(t.trigger??t.platform)==='conversation';
+const key=t=>String(t.id??'').replace(/^script\./,'');
+const scr=t=>doc.script[key(t)];
+const nameOf=t=>(scr(t)?.alias??key(t)).replace(/^Sprache /,'');
+const slug=s=>s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'befehl';
+const freeKey=(b,d=doc)=>{let k=b,i=2;while(k in d.script)k=b+'_'+i++;return k};
+const usesNum=x=>/\{\{[^}]*\bzahl\b/.test(JSON.stringify(x??''));
+/* ---------- Synonyme ----------
+   Im Editor steht nur das Hauptwort. Beim Speichern wird daraus (Hauptwort|Synonym|…), beim Laden wieder das Hauptwort.
+   Die Liste liegt als Variable „synonyme“ im Verteiler, also in derselben Datei wie die Befehle. */
+const synOf=h=>{const v=h?.variables?.synonyme;return v&&typeof v==='object'&&!Array.isArray(v)?v:{}};
+const synGroup=(k,m)=>'('+[k,...arr(m[k])].join('|')+')';
+const synRe=ks=>new RegExp('(?<![\\p{L}\\d])('+[...ks].sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![\\p{L}\\d])','giu');
+const syn=(s,m=synOf(hub(doc)))=>{const ks=Object.keys(m);return ks.length?String(s).replace(synRe(ks),x=>synGroup(ks.find(k=>k.toLowerCase()===x.toLowerCase())??x,m)):String(s)};
+const unsyn=(s,m)=>Object.keys(m).reduce((x,k)=>x.split(synGroup(k,m)).join(k),String(s));
+function normalise(d){
+  d.automation=arr(d.automation);d.script=d.script||{};
+  if(!hub(d))d.automation.unshift(emptyDoc().automation[0]);
+  const h=hub(d);h.triggers=arr(h.triggers??h.trigger);delete h.trigger;unpack(d);
+  const sy=synOf(h);h.triggers.forEach(t=>{if(isTalk(t))t.command=arr(t.command).map(c=>unsyn(unTime(c),sy))});
+  for(const s of Object.values(d.script))if(s&&typeof s==='object')s.sequence=arr(s.sequence);
+  return d}
+/* Einzelne HA-Automation in Befehl + Skript umwandeln */
+function convert(a,d){
+  const trig=arr(a.triggers??a.trigger),acts=arr(a.actions??a.action),talk=trig.filter(isTalk);
+  if(!talk.length)return'kein Sprachauslöser';
+  if(/\btrigger\b\s*[.\[]|"condition":"trigger"/.test(JSON.stringify([acts,a.conditions??a.condition??''])))return'wertet den Auslöser selbst aus';
+  const k=freeKey(slug('sprache '+(a.alias||'Befehl')),d);
+  d.script[k]={alias:a.alias||k,mode:'restart',sequence:[...arr(a.conditions??a.condition),...acts.filter(x=>!('set_conversation_response'in x))]};
+  hub(d).triggers.push({trigger:'conversation',id:'script.'+k,command:talk.flatMap(t=>arr(t.command))});const rs=acts.find(x=>typeof x.set_conversation_response==='string');if(rs)setResp(hub(d),'script.'+k,rs.set_conversation_response);return null}
+function readFile(text){
+  const x=load(text);if(!x||typeof x!=='object')throw Error('Die Datei enthält keine Automationen.');
+  if(!Array.isArray(x)&&(x.automation||x.script)&&!x.triggers)return{d:normalise(x),skip:[]};
+  const d=emptyDoc(),skip=[];
+  for(const a of arr(x)){const r=convert(a,d);if(r)skip.push((a.alias||'Ohne Namen')+' ('+r+')')}
+  if(!cmds2(d).length)throw Error('Keine übernehmbaren Sprachbefehle gefunden. '+skip.join(', '));
+  return{d,skip}}
+const cmds2=d=>hub(d).triggers;
+function merge(b){let n=0,dup=0;
+  const map={};
+  for(const[k,s]of Object.entries(b.script)){if(k in doc.script){dup++;continue}doc.script[k]=s}
+  for(const t of cmds2(b)){if(cmds().some(c=>c.id===t.id))continue;cmds().push(t);const a=resps(hub(b)).map[t.id];if(a)setResp(hub(doc),t.id,a);n++}
+  const hb=hub(b),sb=synOf(hb);if(duckOf(hb)&&!duckOf(hub(doc)))hub(doc).variables={...(hub(doc).variables||{}),leiser:duckOf(hb)};if(topOf(hb)&&!topOf(hub(doc)))hub(doc).variables={...(hub(doc).variables||{}),top:topOf(hb)};if(Object.keys(sb).length){const h=hub(doc);h.variables={...(h.variables||{}),synonyme:{...sb,...synOf(h)}}}{const e=hb.variables?.erinnerung,h=hub(doc);if(e&&!h.variables?.erinnerung)h.variables={...(h.variables||{}),erinnerung:e}}for(const a of b.automation)if(a!==hb&&!doc.automation.some(z=>z.id&&z.id===a.id))doc.automation.push(a);
+  for(const[k,v]of Object.entries(b))if(!(k in doc))doc[k]=v;
+  return{n,dup}}
+/* Antwort je Befehl: steht als eine if-Kette in set_conversation_response des Verteilers */
+const respAct=h=>{const k=h.actions?'actions':h.action?'action':'actions';h[k]=arr(h[k]);let a=h[k].find(x=>'set_conversation_response'in x);if(!a)h[k].unshift(a={set_conversation_response:'Okay.'});return a};
+function resps(h){const x=String(respAct(h).set_conversation_response??'');if(!/trigger\.id ==/.test(x))return{def:x,map:{}};
+  const e=x.lastIndexOf('{% else %}'),p=x.slice(0,e).split(/\{% (?:if|elif) trigger\.id == '([^']+)' %\}/),map={};for(let i=1;i<p.length;i+=2)map[p[i]]=p[i+1].trim();return{def:x.slice(e+10).replace(/\{% endif %\}\s*$/,'').trim(),map}}
+function setResp(h,id,text){const{def,map}=resps(h);text=(text||'').replace(/\s+/g,' ').trim();if(text)map[id]=text;else delete map[id];
+  const l=Object.entries(map).filter(([k])=>h.triggers.some(t=>t.id===k));respAct(h).set_conversation_response=l.length?l.map(([k,v],i)=>'{% '+(i?'elif':'if')+" trigger.id == '"+k+"' %}"+v).join('')+'{% else %}'+def+'{% endif %}':def}
+const respOf=t=>resps(hub(doc)).map[t.id]||'';
+function change(f){f?.();const s=dump(doc);if(s!==last){hist.push(last);if(hist.length>80)hist.shift();last=s;store.set('sb-draft',s);store.set('sb-base',rev)}render()}
+
+/* ---------- Sätze ---------- */
+function expand(s,max=4000){let i=0,bad=false;const mul=(a,b)=>{if(a.length*b.length>max){bad='viel';return a}return a.flatMap(x=>b.map(y=>x+y))};
+  const alt=top=>{let out=[],c=[''];while(i<s.length){const h=s[i];if(h==='['||h==='('){i++;const o=alt();if(s[i]!==(h==='['?']':')'))bad=bad||'klammer';i++;c=mul(c,h==='['?[...o,'']:o)}else if(h===')'||h===']'){if(!top)break;bad='klammer';i++}else if(h==='|'){i++;out.push(...c);c=['']}else{c=c.map(x=>x+h);i++}}return out.concat(c)};
+  const r=[...new Set(alt(true).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean))];return{r,bad}}
+/* Sätze verlustfrei zusammenfassen: gleicher Anfang und gleiches Ende bleiben, der Unterschied wird (a|b) oder [a] */
+const cut=(s,c)=>{const o=[];let d=0,x='';for(const h of s){if('[('.includes(h))d++;if('])'.includes(h))d--;if(h===c&&!d){o.push(x);x=''}else x+=h}o.push(x);return o};
+const toks=s=>cut(s.trim().replace(/\s+/g,' '),' ').filter(Boolean);
+const inner=t=>/^[\[(].*[\])]$/.test(t)&&cut(t,' ').length===1&&balanced(t)?cut(t.slice(1,-1),'|'):null;
+const balanced=t=>{let d=0;for(let i=0;i<t.length;i++){if('[('.includes(t[i]))d++;if('])'.includes(t[i])&&!--d&&i<t.length-1)return false}return!d};
+const canon=t=>{const a=inner(t);return(a?t[0]+a.map(x=>x.trim().toLowerCase()).sort().join('|'):t.toLowerCase())};
+function pair(a,b){let p=0,q=0;while(p<a.length&&p<b.length&&canon(a[p])===canon(b[p]))p++;while(q<a.length-p&&q<b.length-p&&canon(a[a.length-1-q])===canon(b[b.length-1-q]))q++;
+  const A=a.slice(p,a.length-q),B=b.slice(p,b.length-q),score=p+q-(A.length+B.length)*.4;if(!(p+q)||score<=0)return null;
+  let opt=false;const al=[];for(const X of[A,B]){if(!X.length){opt=true;continue}const g=X.length===1?inner(X[0]):null;if(g&&X[0][0]==='[')opt=true;for(const y of g||[X.join(' ')])if(!al.some(z=>z.toLowerCase()===y.toLowerCase()))al.push(y)}
+  const mid=!al.length?[]:[opt?'['+al.join('|')+']':al.length>1?'('+al.join('|')+')':al[0]];return{score,t:[...a.slice(0,p),...mid,...a.slice(a.length-q)]}}
+function compress(lines){const src=lines.map(x=>x.trim()).filter(Boolean),ok=src.filter(x=>!expand(x).bad),rest=src.filter(x=>expand(x).bad);let l=[];for(const x of ok){const t=toks(x);if(!l.some(y=>y.map(canon).join(' ')===t.map(canon).join(' ')))l.push(t)}
+  for(;;){let best=null;for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const m=pair(l[i],l[j]);if(m&&(!best||m.score>best.score)&&!expand(m.t.join(' ')).bad)best={...m,i,j}}if(!best)break;l[best.i]=best.t;l.splice(best.j,1)}
+  const out=l.map(x=>x.join(' ')),set=a=>new Set(a.flatMap(x=>expand(x).r).map(norm)),S1=set(ok),S2=set(out);
+  if(S1.size!==S2.size||[...S1].some(x=>!S2.has(x)))return src;return[...out,...rest]}
+const norm=s=>s.toLowerCase().replace(/[.,!?;:]/g,'').replace(/\s+/g,' ').trim();
+const numOf=x=>{const w=norm(x).replace(/dreissig/g,'dreißig').split(' ');let z='';for(let n=0;n<=100;n++)if(w.includes(num(n))||w.includes(String(n)))z=n;return z};
+let index=new Map(),issues=[];
+function check(){index=new Map();issues=cmds().map(()=>[]);
+  cmds().forEach((t,n)=>{if(!isTalk(t)||isOff(t))return;const e=issues[n];
+    if(!arr(t.command).filter(Boolean).length)e.push('Noch kein Satz hinterlegt');
+    if(!scr(t))e.push('Skript '+key(t)+' fehlt in der Datei');else if(!scr(t).sequence.length&&!respOf(t))e.push('Noch kein Schritt und keine Antwort hinterlegt');
+    if(Object.keys(names).length)for(const x of new Set([...refs(scr(t)?.sequence),...refs(respOf(t))]))if(!(x in names)&&!x.startsWith('script.'))e.push('Nicht in deiner Geräteliste: '+x);
+    if((respOf(t).match(/\{\{/g)||[]).length!==(respOf(t).match(/\}\}/g)||[]).length)e.push('In der Antwort fehlt eine Klammer {{ oder }}');
+    if(usesNum(scr(t)?.sequence)&&![...new Set(arr(t.command).flatMap(c=>expand(String(c)).r))].every(x=>numOf(x)!==''))e.push('Ein Satz enthält keine Zahl. Füge sie mit „Zahl einfügen“ hinzu');
+    if(arr(t.command).some(c=>/\d/.test(c)&&!/\|\d|\d\|/.test(c)))e.push('Zahlen in Sätzen besser ausschreiben, z. B. dreißig');
+    for(const x of deepRefs(scr(t)?.sequence))if(!doc.script[x]&&!(('script.'+x)in names))e.push('Aufgerufenes Skript fehlt: script.'+x);
+    if(scr(t)&&/"entity_id":(""|\[\])/.test(JSON.stringify(scr(t).sequence)))e.push('Bei einem Schritt fehlt das Gerät');
+    for(const c of arr(t.command)){const x=expand(syn(c));if(x.bad==='viel')e.push('Sehr viele Varianten, kürze den Satz oder die Synonyme: '+c);if(x.bad==='klammer')e.push('Klammer passt nicht: '+c);
+      for(const s of x.r){const k=norm(s);if(index.has(k)&&index.get(k)!==n){const m='Satz doppelt mit „'+nameOf(cmds()[index.get(k)])+'“: '+s;if(!e.some(q=>q.startsWith('Satz doppelt')))e.push(m)}else index.set(k,n)}}})}
+
+/* ---------- Geräte ---------- */
+let names={};
+let areas={};
+const ACT={'media_player.turn_on':'Einschalten','media_player.turn_off':'Ausschalten','homeassistant.turn_on':'Einschalten','homeassistant.turn_off':'Ausschalten','light.turn_on':'Licht einschalten','light.turn_off':'Licht ausschalten','switch.turn_on':'Einschalten','switch.turn_off':'Ausschalten','cover.open_cover':'Öffnen','cover.close_cover':'Schließen','climate.set_temperature':'Temperatur setzen','scene.turn_on':'Szene aktivieren','media_player.play_media':'Abspielen','media_player.select_source':'Eingang wählen','media_player.volume_set':'Lautstärke setzen','vacuum.start':'Losfahren','vacuum.pause':'Pausieren','vacuum.return_to_base':'Zur Station fahren','select.select_option':'Auswahl setzen','button.press':'Taste drücken','script.turn_on':'Skript starten','script.turn_off':'Skript abbrechen','remote.turn_on':'App oder Gerät starten','assist_satellite.announce':'Ansage sprechen','homeassistant.toggle':'Umschalten','persistent_notification.create':'Nachricht im Dashboard','cover.stop_cover':'Anhalten','camera.play_stream':'Kamera zeigen','media_player.select_sound_mode':'Klangmodus wählen','cover.set_cover_position':'Position setzen','media_player.media_pause':'Pause','media_player.media_play':'Weiter abspielen'};
+const pretty=e=>names[e]||(/^\{\{ satellit if/.test(e)?'Satellit, der gefragt wurde':0)||String(e).split('.').pop().replace(/_/g,' ');
+const REF=/\b(media_player|light|switch|select|button|vacuum|cover|climate|scene|remote|fan|input_boolean|assist_satellite|sensor|binary_sensor|weather|camera|calendar|number|input_number)\.[a-z0-9_]+/g;
+function refs(x,o=new Set()){if(typeof x==='string')for(const m of x.matchAll(REF))o.add(m[0]);else if(x&&typeof x==='object')for(const[k,v]of Object.entries(x))if(k!=='action'&&k!=='service')refs(v,o);return o}
+function deepRefs(x,o=new Set()){if(x&&typeof x==='object')for(const[k,v]of Object.entries(x)){if((k==='action'||k==='service')&&/^script\.(?!turn_o|toggle|reload)/.test(v))o.add(v.slice(7));else if(k==='entity_id'&&arr(v).some(y=>/^script\./.test(y)))arr(v).forEach(y=>/^script\./.test(y)&&o.add(y.slice(7)));else deepRefs(v,o)}return o}
+function entities(){const s=new Set([...Object.keys(names)]);refs(doc.script,s);refs(resps(hub(doc)).map,s);Object.keys(doc.script).forEach(k=>s.add('script.'+k));return[...s].sort()}
+
+const MDI={up:'mdi:arrow-up',down:'mdi:arrow-down',par:'mdi:shuffle-disabled',edit:'mdi:pencil',del:'mdi:delete',plus:'mdi:plus',mic:'mdi:microphone',save:'mdi:content-save',undo:'mdi:undo',check:'mdi:check-all',refresh:'mdi:refresh',imp:'mdi:import',exp:'mdi:export',hist:'mdi:history',light:'mdi:lightbulb',switch:'mdi:toggle-switch-variant',cover:'mdi:window-shutter',climate:'mdi:thermostat',media_player:'mdi:speaker-multiple',scene:'mdi:palette',script:'mdi:script-text',vacuum:'mdi:robot-vacuum',select:'mdi:format-list-bulleted',button:'mdi:gesture-tap-button',fan:'mdi:fan',remote:'mdi:remote',persistent_notification:'mdi:bell',notify:'mdi:bell',delay:'mdi:timer-outline',wait:'mdi:timer-sand',if:'mdi:call-split',raw:'mdi:code-braces',assist_satellite:'mdi:account-voice',homeassistant:'mdi:home-automation',talk:'mdi:message-processing',play:'mdi:play',camera:'mdi:cctv'};
+/* ---------- Rückgängig ----------
+   Vor jedem Befehl merkt sich HA den Zustand der betroffenen Geräte in der Szene scene.sprachbefehl_vorher. */
+const UNDOABLE=new Set(['light','switch','cover','climate','media_player','fan','input_boolean','input_number','input_select','select','number','vacuum','remote']);
+const undoOn=h=>h?.variables?.rueckgaengig!==false;
+function touched(d,seq,o=new Set(),depth=0){if(depth>6)return o;const w=x=>{if(Array.isArray(x))return x.forEach(w);if(!x||typeof x!=='object')return;const a=x.action??x.service;if(a){const m=String(a).match(/^script\.(?!turn_o|toggle)(.+)/),q=m?[m[1]]:a==='script.turn_on'?ent(x).map(e=>String(e).slice(7)):[];q.forEach(k=>d.script[k]&&touched(d,d.script[k].sequence,o,depth+1));if(!m)ent(x).forEach(e=>UNDOABLE.has(String(e).split('.')[0])&&/^[a-z_]+\.[a-z0-9_]+$/.test(e)&&o.add(e))}for(const[k,v]of Object.entries(x))if(k!=='data'&&k!=='target')w(v)};w(seq);return o}
+function packUndo(d,run,go){const h=hub(d);if(!undoOn(h)&&!followOn(h))return null;
+  const map={};for(const t of h.triggers){const s=d.script[key(t)];if(!t.id||!s?.sequence?.length)continue;const l=[...touched(d,s.sequence)];/* reine Ansagen lassen den gemerkten Stand stehen */if(l.length||/"(action|service)":"(?!assist_satellite|persistent_notification|notify|script)/.test(JSON.stringify(s.sequence)))map[t.id]=l}
+  if(!Object.keys(map).length)return null;
+  if(undoOn(h))h.triggers.push({trigger:'conversation',id:'editor_zurueck',command:['(Mach|Mache) [(das|den Befehl|alles)] [wieder] rückgängig','Rückgängig [machen]']});
+  d.script.sprachbefehle_ausfuehren={alias:'Sprachbefehle ausführen und merken',mode:'parallel',max:20,sequence:[
+    {variables:{geraete:`{% set m = ${JSON.stringify(map)} %}{{ m.get(ziel, []) | select('has_value') | list }}`,merken:`{{ ziel in ${JSON.stringify(Object.keys(map))} }}`}},
+    ...(duckOf(h)?[{wait_template:"{{ not geraete | select('match', 'media_player') | list or "+duckFree+" }}",timeout:'00:00:03'}]:[]),
+    {if:[{condition:'template',value_template:'{{ geraete | length > 0 }}'}],then:[{action:'scene.create',continue_on_error:true,data:{scene_id:'sprachbefehl_vorher',snapshot_entities:'{{ geraete }}'}}],else:[{if:[{condition:'template',value_template:'{{ merken and states.scene.sprachbefehl_vorher is not none }}'}],then:[{action:'scene.delete',continue_on_error:true,target:{entity_id:'scene.sprachbefehl_vorher'}}]}]},
+    {action:'script.turn_on',target:{entity_id:'{{ ziel }}'},data:{variables:{zahl:'{{ zahl }}'}}}]};
+  run.target={entity_id:'script.sprachbefehle_ausfuehren'};run.data.variables.ziel='{{ trigger.id }}';
+  if(!undoOn(h))return{};
+  return{say:["trigger.id == 'editor_zurueck'","{% if vorher_da %}Okay, rückgängig gemacht.{% else %}Es gibt nichts rückgängig zu machen.{% endif %}"],
+   branch:{conditions:[{condition:'trigger',id:'editor_zurueck'}],sequence:[{if:[{condition:'template',value_template:'{{ vorher_da }}'}],then:[{action:'script.turn_off',target:{entity_id:Object.keys(map)}},{action:'scene.turn_on',target:{entity_id:'scene.sprachbefehl_vorher'}},{action:'scene.delete',continue_on_error:true,target:{entity_id:'scene.sprachbefehl_vorher'}}]},{stop:'erledigt'}]}}}
+
+/* ---------- Bericht ---------- */
+const WETTER={'clear-night':'klar',cloudy:'bewölkt',exceptional:'außergewöhnlich',fog:'neblig',hail:'Hagel',lightning:'Gewitter','lightning-rainy':'Gewitter mit Regen',partlycloudy:'teils bewölkt',pouring:'starker Regen',rainy:'regnerisch',snowy:'Schnee','snowy-rainy':'Schneeregen',sunny:'sonnig',windy:'windig','windy-variant':'windig und bewölkt'};
+const SPEAK=" | replace('.', ',') | replace(' kWh', ' Kilowattstunden') | replace(' kW', ' Kilowatt') | replace(' °C', ' Grad') | replace(' %', ' Prozent') | replace(' W', ' Watt')";
+function reportTpl(c){const J=JSON.stringify,p=[],W=c.wetter;
+  if(c.gruss)p.push("{% set h = now().hour %}{{ 'Guten Morgen' if h < 11 else 'Guten Tag' if h < 18 else 'Guten Abend' }}.");
+  if(c.datum)p.push("Heute ist {{ ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][now().weekday()] }}, der {{ now().day }}. {{ ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'][now().month - 1] }}.");
+  if(W)p.push(`{% if has_value('${W}') %}Draußen sind es {{ state_attr('${W}', 'temperature') | float(0) | round(0) | int }} Grad, {{ ${J(WETTER)}.get(states('${W}'), states('${W}')) }}.{% endif %}{% set f = ((wetter | default({})).get('${W}') or {}).get('forecast') or [] %}{% if f %} Heute bis {{ f[0].temperature | float(0) | round(0) | int }} Grad{% if f[0].precipitation_probability | default(0, true) | float(0) >= 30 %}, Regenwahrscheinlichkeit {{ f[0].precipitation_probability | round(0) | int }} Prozent{% endif %}.{% endif %}`);
+  for(const k of arr(c.kalender))p.push(`{% set s = state_attr('${k}', 'start_time') %}{% if s %}{% set t = (as_datetime(s | string).date() - now().date()).days %}{% if t < 2 %}{{ 'Morgen' if t == 1 else 'Heute' }}: {{ state_attr('${k}', 'message') }}.{% endif %}{% endif %}`);
+  if(c.fenster){const l=arr(c.fensterliste);p.push(`{% set o = ${l.length?`expand(${J(l)})`:"states.binary_sensor | selectattr('attributes.device_class', 'defined') | selectattr('attributes.device_class', 'in', ['window', 'door'])"} | selectattr('state', 'eq', 'on') | map(attribute='name') | list %}{% if o %}Offen: {{ o[:-1] | join(', ') ~ ' und ' ~ o[-1] if o | length > 1 else o[0] }}.{% else %}Alle Fenster sind geschlossen.{% endif %}`)}
+  for(const[e,l]of Object.entries(c.werte||{}))p.push(`{% if has_value('${e}') %}${l}: {{ states('${e}', rounded=True, with_unit=True)${SPEAK} }}.{% endif %}`);
+  if(c.text)p.push(c.text);return p.join(' ')}
+
+/* ---------- Wecker und Erinnerungen ----------
+   Die Liste liegt im Sensor sensor.sprachbefehle_erinnerungen und übersteht Neustarts und Speichern. */
+const remOf=h=>{const v=h?.variables?.erinnerung;return v&&typeof v==='object'&&v.an?v:null};
+const REM='sensor.sprachbefehle_erinnerungen',ASKED=e=>`{{ satellit if satellit | default('') else '${e}' }}`;
+function packRemind(d,calc,say,special,D){const h=hub(d),c=remOf(h);if(!c)return;
+  const N=(...l)=>l.map(num).join('|'),H=Array.from({length:24},(_,i)=>i===1?'ein':num(i)).join('|'),themen=arr(c.themen).filter(Boolean),
+   IN=`in (einer Minute|(${N(2,3,4,5,6,7,8,9,10,12,15,20,25,30,40,45,50,60,90)}) Minuten|einer halben Stunde|einer Stunde|(${N(2,3,4,5,6,7,8,9,10,12)}) Stunden)`,UM=`[morgen] um ((${H}) Uhr [(${N(5,10,15,20,30,40,45,50)})]|halb (${N(1,2,3,4,5,6,7,8,9,10,11,12)}))`,AN=themen.length?` [an (${themen.join('|')})]`:'',
+   add=(id,command)=>h.triggers.push({trigger:'conversation',id:'editor_e_'+id,command});
+  add('in',[`Erinnere mich ${IN}${AN}`]);add('um',[`Erinnere mich ${UM}${AN}`]);add('wecker',[`(Wecke|Weck) mich ${UM}`,`(Stelle|Stell) [(den|einen)] Wecker auf (${H}) Uhr [(${N(5,10,15,20,30,40,45,50)})]`]);
+  add('liste',['Welche (Erinnerungen|Wecker|Termine) habe ich','Woran sollst du mich erinnern']);add('weg',['(Lösche|Vergiss) [alle] (Erinnerungen|Wecker)','(Lösche|Vergiss) den Wecker']);add('stopp',['Wecker (aus|stopp)','Stoppe den Wecker','Ich bin wach']);
+  calc.variables.termin=D+"{% if verzoegerung | int(0) > 0 %}{{ (now().timestamp() + verzoegerung | int) | round(0) | int }}{% else %}{% set m = s | regex_replace('[.,!?:]', ' ') | regex_findall('(?:^| )(?:um|wecker auf) (halb )?([^ ]+)(?: uhr)?(?: ([^ ]+))?') %}{% if m and (trigger.id or '')[:9] == 'editor_e_' %}{% set d = dict(d, ein=1) %}{% set st = d.get(m[0][1], m[0][1] | int(0)) %}{% set mi = d.get(m[0][2], m[0][2] | int(0)) %}{% if m[0][0] %}{% set st = (st - 1) % 24 %}{% set mi = 30 %}{% endif %}{% set t = today_at('%02d:%02d' | format(st % 24, mi % 60)) %}{% if 'morgen' in s.split() or t <= now() %}{% set t = t + timedelta(days=1) %}{% endif %}{{ t.timestamp() | int }}{% else %}0{% endif %}{% endif %}";
+  calc.variables.thema=`{% set s = trigger.sentence | lower %}{% set ns = namespace(x='') %}{% for x in ${JSON.stringify(themen)} %}{% if x | lower in s and x | length > ns.x | length %}{% set ns.x = x %}{% endif %}{% endfor %}{{ ns.x }}`;
+  const WANN=z=>`{% set t = (${z}) | timestamp_custom('%H:%M') %}{% set tg = ((${z}) | as_datetime | as_local).date() - now().date() %}{{ 'morgen ' if tg.days == 1 else '' }}um {{ t[:2] | int }} Uhr{{ ' ' ~ (t[3:] | int) if t[3:] != '00' else '' }}`,
+   DAUER="{% set m = verzoegerung // 60 %}in {{ 'einer Stunde' if m == 60 else (m // 60) ~ ' Stunden' if m % 60 == 0 else 'einer Minute' if m == 1 else m ~ ' Minuten' }}",ANTH="{{ ' an ' ~ thema if thema else '' }}";
+  say.unshift(["trigger.id == 'editor_e_in'",`Okay, ich erinnere dich ${DAUER}${ANTH}.`],["trigger.id == 'editor_e_um'",`Okay, ich erinnere dich ${WANN('termin')}${ANTH}.`],["trigger.id == 'editor_e_wecker'",`Okay, ich wecke dich ${WANN('termin')}.`],
+   ["trigger.id == 'editor_e_liste'",`{% set l = (state_attr('${REM}', 'liste') or []) | sort(attribute='zeit') %}{% if l %}{% for x in l %}{{ 'Wecker ' if x.art == 'wecker' else 'Erinnerung ' }}${WANN('x.zeit')}{{ ' an ' ~ x.thema if x.thema else '' }}. {% endfor %}{% else %}Du hast nichts gestellt.{% endif %}`],
+   ["trigger.id == 'editor_e_weg'",'Alle Wecker und Erinnerungen sind gelöscht.'],["trigger.id == 'editor_e_stopp'",'Okay.']);
+  const one=(id,s)=>({conditions:[{condition:'trigger',id}],sequence:[...s,{stop:'erledigt'}]});
+  special.unshift(one(['editor_e_in','editor_e_um','editor_e_wecker'],[{event:'sprachbefehl_erinnerung_neu',event_data:{eintrag:"{{ {'id': 'e' ~ now().timestamp() | int ~ '_' ~ range(1000, 9999) | random, 'zeit': termin | int, 'thema': thema, 'art': 'wecker' if trigger.id == 'editor_e_wecker' else 'erinnerung', 'satellit': satellit | default('')} }}"}}]),
+   one('editor_e_weg',[{event:'sprachbefehl_erinnerung_weg',event_data:{ids:`{{ (state_attr('${REM}', 'liste') or []) | map(attribute='id') | list }}`}},{event:'sprachbefehl_wecker_aus'}]),one('editor_e_stopp',[{event:'sprachbefehl_wecker_aus'}]),one('editor_e_liste',[]));
+  const L=`(state_attr('${REM}', 'liste') or [])`,NEU=`${L} + [trigger.event.data.eintrag] if trigger.event.event_type == 'sprachbefehl_erinnerung_neu' else ${L} | rejectattr('id', 'in', trigger.event.data.ids) | list`;
+  d.template=[...arr(d.template),{triggers:[{trigger:'event',event_type:'sprachbefehl_erinnerung_neu'},{trigger:'event',event_type:'sprachbefehl_erinnerung_weg'}],sensor:[{name:'Sprachbefehle Erinnerungen',unique_id:'sprachbefehle_editor_erinnerungen',default_entity_id:REM,icon:'mdi:alarm',state:`{{ (${NEU}) | length }}`,attributes:{liste:`{{ ${NEU} }}`}}]}];
+  d.automation.push({id:'sprachbefehle_editor_wecker',alias:'Sprachbefehle Wecker und Erinnerungen',mode:'queued',max:10,max_exceeded:'silent',triggers:[{trigger:'time_pattern',seconds:'/10'}],conditions:[{condition:'template',value_template:`{{ ${L} | selectattr('zeit', 'le', now().timestamp()) | list | length > 0 }}`}],
+   actions:[{variables:{faellig:`{{ ${L} | selectattr('zeit', 'le', now().timestamp()) | list }}`}},{event:'sprachbefehl_erinnerung_weg',event_data:{ids:"{{ faellig | map(attribute='id') | list }}"}},{repeat:{for_each:'{{ faellig }}',sequence:[{if:[{condition:'template',value_template:'{{ now().timestamp() - repeat.item.zeit < 7200 }}'}],then:[{action:'script.turn_on',target:{entity_id:'script.sprachbefehle_wecker'},data:{variables:{eintrag:'{{ repeat.item }}'}}}]}]}}]});
+  const who=`{{ eintrag.satellit if eintrag.satellit else '${c.satellit||''}' }}`;
+  d.script.sprachbefehle_wecker={alias:'Sprachbefehle Wecker klingelt',mode:'parallel',max:10,sequence:[{repeat:{until:[{condition:'template',value_template:"{{ aus | default(false) or repeat.index >= (10 if eintrag.art == 'wecker' else 2) }}"}],sequence:[
+    {action:'assist_satellite.announce',continue_on_error:true,target:{entity_id:who},data:{message:"{% if eintrag.art == 'wecker' %}Guten Morgen. Es ist {{ now().hour }} Uhr{{ ' ' ~ now().minute if now().minute else '' }}.{% elif eintrag.thema %}Ich soll dich an {{ eintrag.thema }} erinnern.{% else %}Hier ist deine Erinnerung.{% endif %}"}},
+    {wait_for_trigger:[{trigger:'event',event_type:'sprachbefehl_wecker_aus'}],timeout:'00:00:20'},{if:[{condition:'template',value_template:'{{ wait.trigger is not none }}'}],then:[{stop:'ausgeschaltet'}]}]}}]}}
+
+/* ---------- Anschlussbefehle: „heller“, „mach sie aus“, „auf dreißig“ ----------
+   Gemeint sind die Geräte des letzten Befehls. Die stehen in der Szene, die auch fürs Rückgängigmachen dient. */
+const followOn=h=>h?.variables?.anschluss!==false,windowOn=h=>h?.variables?.zeitfenster!==false;
+const hasWindow=t=>!!meta(t).zeitraum?.an;
+const PRO='[(ihn|sie|es)]',FOLLOW=()=>{const z='('+[0,5,10,15,16,17,18,19,20,21,22,23,24,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100].map(num).join('|')+')',s=w=>[`[(Mach|Mache)] ${PRO} [(etwas|noch|noch etwas)] ${w}`],o=w=>[`(Mach|Mache|Schalte) (ihn|sie|es) [wieder] ${w}`,`Wieder ${w}`];
+  return{heller:[['light'],s('heller')],dunkler:[['light'],s('dunkler')],lauter:[['media_player'],s('lauter')],leiser:[['media_player'],s('leiser')],waermer:[['climate'],s('wärmer')],kaelter:[['climate'],s('kälter')],
+   aus:[['light','switch','fan','input_boolean','media_player'],o('aus')],an:[['light','switch','fan','input_boolean','media_player'],o('(an|ein)')],wert:[['light','media_player','cover','climate'],[`[Und] [(Stell|Stelle|Mach|Mache)] ${PRO} auf ${z} [(Prozent|Grad)]`]]}};
+function packFollow(d,calc,say,special,go){const h=hub(d);if(!followOn(h)||!d.script.sprachbefehle_ausfuehren)return;
+  const used=new Set(h.triggers.filter(t=>isTalk(t)&&!isOff(t)).flatMap(t=>arr(t.command).flatMap(c=>expand(unTime(c)).r.map(norm)))),F=FOLLOW(),dom={},R='{{ repeat.item }}',on=(a,q)=>({conditions:[{condition:'template',value_template:`{{ art == '${a}' and repeat.item.split('.')[0] in ${JSON.stringify(q)} }}`}]});
+  for(const[k,[q,l]]of Object.entries(F)){const all=l.flatMap(x=>expand(x).r),free=all.filter(x=>!used.has(norm(x)));if(!free.length)continue;dom['editor_f_'+k]=q;h.triggers.push({trigger:'conversation',id:'editor_f_'+k,command:free.length===all.length?l:compress(free)})}
+  if(!Object.keys(dom).length)return;
+  calc.variables.folge=`{% set q = ${JSON.stringify(dom)}.get(trigger.id) %}{% set s = states.scene.sprachbefehl_vorher %}{% if q and s and (now() - s.last_updated).total_seconds() < 120 %}{{ (s.attributes.entity_id or []) | select('match', '(' ~ q | join('|') ~ ')[.]') | select('has_value') | list }}{% else %}{{ [] }}{% endif %}`;
+  say.push(["(trigger.id or '')[:9] == 'editor_f_'","{% if folge | length > 0 %}Okay.{% else %}Ich weiß gerade nicht, welches Gerät du meinst.{% endif %}"]);
+  special.push({conditions:[{condition:'template',value_template:"{{ (trigger.id or '')[:9] == 'editor_f_' }}"}],sequence:[{if:[{condition:'template',value_template:'{{ folge | length > 0 }}'}],then:[go('script.sprachbefehle_anschluss',{art:'{{ trigger.id[9:] }}',zahl:'{{ zahl }}',geraete:'{{ folge }}'})]},{stop:'erledigt'}]});
+  const vol="state_attr(repeat.item, 'volume_level') | float(0)",tmp="state_attr(repeat.item, 'temperature') | float(20)",step=(a,q,s)=>({...on(a,q),sequence:[s]});
+  d.script.sprachbefehle_anschluss={alias:'Sprachbefehle Anschluss',mode:'queued',sequence:[...(duckOf(h)?[{wait_template:'{{ '+duckFree+' }}',timeout:'00:00:03'}]:[]),
+   {action:'scene.create',continue_on_error:true,data:{scene_id:'sprachbefehl_vorher',snapshot_entities:'{{ geraete }}'}},
+   {repeat:{for_each:'{{ geraete }}',sequence:[{choose:[
+     step('heller',['light'],S('light.turn_on',R,{brightness_step_pct:20})),step('dunkler',['light'],S('light.turn_on',R,{brightness_step_pct:-20})),
+     step('lauter',['media_player'],S('media_player.volume_set',R,{volume_level:`{% set v = ${vol} %}{{ [v + 0.05, [v, 0.6] | max] | min | round(2) }}`})),step('leiser',['media_player'],S('media_player.volume_set',R,{volume_level:`{% set v = ${vol} %}{{ [v - 0.05, 0] | max | round(2) }}`})),
+     step('waermer',['climate'],S('climate.set_temperature',R,{temperature:`{{ ${tmp} + 1 }}`})),step('kaelter',['climate'],S('climate.set_temperature',R,{temperature:`{{ ${tmp} - 1 }}`})),
+     step('aus',['media_player'],S('media_player.turn_off',R)),step('an',['media_player'],S('media_player.turn_on',R)),step('aus',F.aus[0],S('homeassistant.turn_off',R)),step('an',F.an[0],S('homeassistant.turn_on',R)),
+     step('wert',['light'],S('light.turn_on',R,{brightness_pct:'{{ zahl | int(0) }}'})),step('wert',['media_player'],S('media_player.volume_set',R,{volume_level:'{{ [zahl | int(0), 60] | min / 100 }}'})),step('wert',['cover'],S('cover.set_cover_position',R,{position:'{{ zahl | int(0) }}'})),
+     {conditions:[{condition:'template',value_template:"{{ art == 'wert' and repeat.item.split('.')[0] == 'climate' and 5 <= zahl | int(0) <= 30 }}"}],sequence:[S('climate.set_temperature',R,{temperature:'{{ zahl | int(20) }}'})]}]}]}}]}}
+/* Zeitfenster je Befehl. Bei Zeitangaben zählt der Zeitpunkt der Ausführung. */
+function packWindow(h,calc,say,special){if(!windowOn(h)||!h.triggers.some(hasWindow))return;const T=x=>`{{ zeitraum.${x}[:2] | int }} Uhr{{ ' ' ~ zeitraum.${x}[3:] if zeitraum.${x}[3:] != '00' else '' }}`;
+  calc.variables.gesperrt="{% set z = zeitraum | default({}) %}{% if z.an | default(false) %}{% set n = (now() + timedelta(seconds=verzoegerung | int(0))).strftime('%H:%M') %}{{ not ((z.von <= n and n < z.bis) if z.von <= z.bis else (n >= z.von or n < z.bis)) }}{% else %}{{ false }}{% endif %}";
+  say.unshift(['gesperrt',`Das geht nur von ${T('von')} bis ${T('bis')}.`]);special.unshift({conditions:[{condition:'template',value_template:'{{ gesperrt }}'}],sequence:[{stop:'außerhalb des Zeitfensters'}]})}
+const inWindow=(t,ms=0)=>{const z=meta(t).zeitraum;if(!hasWindow(t)||!windowOn(hub(doc)))return true;const x=new Date(Date.now()+ms),n=String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0');return z.von<=z.bis?z.von<=n&&n<z.bis:n>=z.von||n<z.bis};
+/* Fest eingebaute Sätze für „Satz ausprobieren“ */
+const BUILT={editor_ja:'Rückfrage bestätigen',editor_nein:'Rückfrage ablehnen',editor_zeit_aus:'Zeitbefehle löschen',editor_zurueck:'Letzten Befehl rückgängig machen',editor_e_in:'Erinnerung stellen',editor_e_um:'Erinnerung stellen',editor_e_wecker:'Wecker stellen',editor_e_liste:'Erinnerungen vorlesen',editor_e_weg:'Wecker und Erinnerungen löschen',editor_e_stopp:'Wecker ausschalten'};
+let builtKey='',builtMap=new Map();
+const builtin=v=>{if(builtKey!==last){builtKey=last;builtMap=new Map();try{for(const t of hub(load(exportText())).triggers)if(String(t.id).startsWith('editor_'))for(const c of arr(t.command))for(const x of expand(c,30000).r)builtMap.set(norm(x),BUILT[t.id]||'Anschlussbefehl für das zuletzt geschaltete Gerät')}catch{}}return builtMap.get(norm(v))};
+
+/* Leiser beim Zuhören: je Gerät eine eigene Automation, die nur läuft, wenn Satellit und Gerät im selben Bereich sind. Lautstärke-Befehle warten, bis die alte Lautstärke zurück ist. */
+const DUCK='sprachbefehle_editor_leiser_';
+const duckFree=`states.automation | selectattr('attributes.id', 'defined') | selectattr('attributes.id', 'match', '${DUCK}') | map(attribute='attributes.current') | sum == 0`;
+function packDuck(d){const h=hub(d),c=duckOf(h);if(!c)return;const sat=arr(c.satellit),to=(+c.auf||0)/100;
+  arr(c.geraete).forEach((e,i)=>{const v=`state_attr('${e}', 'volume_level')`;d.automation.push({id:DUCK+(i+1),alias:'Sprachbefehle Musik leiser '+(i+1),mode:'single',max_exceeded:'silent',
+    triggers:[{trigger:'state',entity_id:sat,to:'listening'}],conditions:[{condition:'template',value_template:`{% set raum = area_id(trigger.entity_id) %}{{ raum is not none and raum == area_id('${e}') and ${v} is number and ${v} > ${to} }}`}],
+    actions:[{variables:{vorher:`{{ ${v} }}`}},S('media_player.volume_set',e,{volume_level:to}),
+     {wait_template:"{{ not is_state(trigger.entity_id, 'listening') }}",timeout:'00:00:30'},
+     {condition:'template',value_template:`{{ ${v} is number and (${v} - ${to}) | abs < 0.03 }}`},S('media_player.volume_set',e,{volume_level:'{{ vorher }}'}),
+     {wait_template:`{{ (${v} | float(0) - vorher) | abs < 0.02 }}`,timeout:'00:00:02'}]})});
+  for(const s of Object.values(d.script))if(/"action":"media_player\.volume_set"/.test(JSON.stringify(s.sequence)))s.sequence=[{alias:ED+'Warten, bis die alte Lautstärke zurück ist',wait_template:'{{ '+duckFree+' }}',timeout:'00:00:03'},...s.sequence]}
+function unpackDuck(d){d.automation=arr(d.automation).filter(a=>!String(a?.id??'').startsWith(DUCK)&&a?.id!=='sprachbefehle_editor_wecker');for(const s of Object.values(d.script))if(Array.isArray(s?.sequence))s.sequence=s.sequence.filter(x=>!String(x?.alias??'').startsWith(ED))}
+
+/* ---------- Erzeugte Teile ----------
+   Im Editor stehen nur Befehle, Antworten und Einstellungen. Beim Speichern ergänzt pack() Zahlen, Zeitangaben,
+   Rückfragen, Zählung und Dashboard-Knöpfe, beim Laden nimmt unpack() sie wieder heraus. */
+const words=()=>{const o={};for(let n=0;n<=100;n++)o[num(n)]=n;return o};
+const TIMES='[in ((fünf|zehn|fünfzehn|zwanzig|dreißig|fünfundvierzig|sechzig|neunzig) Minuten|einer halben Stunde|einer Stunde|(zwei|drei|vier) Stunden)]';
+const TAIL=new Set('an ein aus ab auf zu hoch runter um fort lauter leiser einschalten anschalten ausschalten stoppen beenden pausieren fortsetzen'.split(' '));
+const withTime=s=>{const t=toks(String(s)),z=t[t.length-1]||'',l=(inner(z)||[z]).map(x=>x.trim().toLowerCase());return t.length>1&&l.every(x=>TAIL.has(x))?[...t.slice(0,-1),TIMES,z].join(' '):[...t,TIMES].join(' ')};
+const unTime=s=>String(s).split(' '+TIMES).join('');
+const TIME_RE=/(^| )in (einer halben|[^ ]+) (minuten?|stunden?)( |$)/;
+const secsIn=x=>{const m=norm(x).match(TIME_RE);if(!m)return 0;if(m[2]==='einer halben')return 1800;const n=/^eine[rnm]?$/.test(m[2])?1:words()[m[2]]??(+m[2]||0);return n*(m[3][0]==='m'?60:3600)};
+const noTime=x=>norm(x).replace(TIME_RE,'$1$4').replace(/\s+/g,' ').trim();
+const meta=t=>t?.variables||{};
+const setMeta=(t,k,v)=>{const o={...(t.variables||{})};if(v)o[k]=v;else delete o[k];if(Object.keys(o).length)t.variables=o;else delete t.variables};
+const isOff=t=>t.enabled===false;
+const askText=t=>meta(t).frage||nameOf(t)+'. Soll ich das wirklich tun?';
+/* Satz einem Befehl zuordnen, auch mit Zeitangabe */
+const find=v=>{const n=index.get(norm(v));if(n!==undefined)return n;if(!secsIn(v))return undefined;const m=index.get(noTime(v));return m!==undefined&&meta(cmds()[m]).zeit?m:undefined};
+const topOf=h=>+(h?.variables?.top)||0;
+const topCmds=d=>{const h=hub(d);return h.triggers.filter(t=>{const s=d.script[key(t)];return isTalk(t)&&!isOff(t)&&!meta(t).rueckfrage&&s?.sequence?.length&&!usesNum(s.sequence)})};
+const ED='Editor: ';
+/* HA übernimmt eine Antwort nur aus der obersten Ebene, deshalb stehen alle Antworten in einem Schritt */
+const MARK='{% else %}{# Antwort #}',MEND='{# Ende #}{% endif %}';
+function pack(d){
+  const h=hub(d),T=h.triggers,ak=h.actions?'actions':'action',zeit=T.some(t=>meta(t).zeit),frage=T.some(t=>meta(t).rueckfrage),D='{% set d = '+JSON.stringify(words())+" %}{% set s = trigger.sentence | lower | replace('dreissig', 'dreißig') %}";
+  const run=arr(h[ak]).find(a=>svc(a)==='script.turn_on');run.data={...(run.data||{}),variables:{...(run.data?.variables||{}),zahl:'{{ zahl }}'}};
+  const resp=respAct(h),rest=arr(h[ak]).filter(a=>a!==resp&&a!==run),go=(e,v)=>({action:'script.turn_on',target:{entity_id:e},data:{variables:v}}),V={ziel:'{{ trigger.id }}',zahl:'{{ zahl }}',verzoegerung:'{{ verzoegerung }}'},ev=i=>({event:'sprachbefehl_ausgefuehrt',event_data:{id:i}});
+  const calc={alias:ED+'Zahlen und Zeit',variables:{
+    zahl:D+"{% set ns = namespace(z='') %}{% for x in (s | regex_replace('(^| )in (einer halben|[^ ]+) (minuten?|stunden?)', ' ') | regex_replace('[.,!?%]', ' ')).split() %}{% if x in d %}{% set ns.z = d[x] %}{% elif x.isdigit() and x | int <= 100 %}{% set ns.z = x | int %}{% endif %}{% endfor %}{{ ns.z }}",
+    verzoegerung:D+"{% set m = s | regex_findall('(?:^| )in (einer halben|[^ ]+) (minute|stunde)') %}{% if m %}{{ 1800 if m[0][0] == 'einer halben' else (1 if m[0][0] in ['eine', 'einer'] else d.get(m[0][0], m[0][0] | int(0))) * (60 if m[0][1] == 'minute' else 3600) }}{% else %}0{% endif %}"}};
+  const special=[],say=[];
+  if(frage){
+    T.push({trigger:'conversation',id:'editor_ja',command:['(Ja|Ja bitte|Ja ausführen|Bestätigen)']},{trigger:'conversation',id:'editor_nein',command:['(Nein|Nein danke|Nicht ausführen)']});
+    const NIX="{% else %}Es gibt gerade nichts zu bestätigen.{% endif %}";
+    say.push(["trigger.id == 'editor_ja'","{% if offen %}Okay."+NIX],["trigger.id == 'editor_nein'","{% if offen %}Okay, abgebrochen."+NIX],['rueckfrage | default(false)','{{ frage }} Zum Bestätigen sag: Ja, bitte.']);
+    special.push({conditions:[{condition:'trigger',id:'editor_ja'}],sequence:[{event:'sprachbefehl_bestaetigt'},{stop:'erledigt'}]},{conditions:[{condition:'trigger',id:'editor_nein'}],sequence:[{action:'script.turn_off',target:{entity_id:'script.sprachbefehle_rueckfrage'}},{stop:'erledigt'}]});
+    d.script.sprachbefehle_rueckfrage={alias:'Sprachbefehle Rückfrage',mode:'restart',sequence:[{wait_for_trigger:[{trigger:'event',event_type:'sprachbefehl_bestaetigt'}],timeout:'00:00:30',continue_on_timeout:false},ev('{{ ziel }}'),zeit?{if:[{condition:'template',value_template:'{{ verzoegerung | int(0) > 0 }}'}],then:[go('script.sprachbefehle_spaeter',{ziel:'{{ ziel }}',zahl:'{{ zahl }}',verzoegerung:'{{ verzoegerung }}'})],else:[go('{{ ziel }}',{zahl:'{{ zahl }}'})]}:go('{{ ziel }}',{zahl:'{{ zahl }}'})]};
+  }
+  if(zeit){
+    T.push({trigger:'conversation',id:'editor_zeit_aus',command:['(Lösche|Vergiss|Stoppe) [(alle|die)] (Zeitbefehle|geplanten Befehle)']});
+    say.push(["trigger.id == 'editor_zeit_aus'",'Alle geplanten Befehle sind gelöscht.'],['verzoegerung | int(0) > 0',"{% set m = verzoegerung // 60 %}Okay, in {{ 'einer Stunde' if m == 60 else (m // 60) ~ ' Stunden' if m % 60 == 0 else 'einer Minute' if m == 1 else m ~ ' Minuten' }}."]);
+    special.push({conditions:[{condition:'trigger',id:'editor_zeit_aus'}],sequence:[{action:'script.turn_off',target:{entity_id:'script.sprachbefehle_spaeter'}},{stop:'erledigt'}]});
+    d.script.sprachbefehle_spaeter={alias:'Sprachbefehle später ausführen',mode:'parallel',max:30,sequence:[{delay:{seconds:'{{ verzoegerung | int(0) }}'}},go('{{ ziel }}',{zahl:'{{ zahl }}'})]};
+  }
+  const undo=packUndo(d,run,go);
+  if(undo){if(undo.say){say.push(undo.say);special.push(undo.branch);calc.variables.vorher_da='{{ states.scene.sprachbefehl_vorher is not none }}'}for(const k of['sprachbefehle_rueckfrage','sprachbefehle_spaeter'])if(d.script[k])d.script[k]=load(dump(d.script[k]).replace(/entity_id: "\{\{ ziel \}\}"\n(\s+)data:\n(\s+)variables:\n/g,'entity_id: "script.sprachbefehle_ausfuehren"\n$1data:\n$2variables:\n$2  ziel: "{{ ziel }}"\n'))}
+  packFollow(d,calc,say,special,go);packWindow(h,calc,say,special);packRemind(d,calc,say,special,D);
+  const vor=T.some(t=>meta(t).bericht?.wetter)?[{alias:ED+'Vorhersage',if:[{condition:'template',value_template:"{{ (bericht | default({})).wetter | default('') != '' }}"}],then:[{action:'weather.get_forecasts',continue_on_error:true,target:{entity_id:'{{ bericht.wetter }}'},data:{type:'daily'},response_variable:'wetter'}]}]:[];if(vor.length)calc.variables.wetter='{{ {} }}';
+  if(frage)calc.variables.offen="{{ is_state('script.sprachbefehle_rueckfrage', 'on') }}";
+  if(say.length)resp.set_conversation_response=say.map(([c,x],i)=>`{% ${i?'elif':'if'} ${c} %}${x}`).join('')+MARK+resp.set_conversation_response+MEND;
+  h[ak]=[calc,...vor,resp,...(special.length?[{alias:ED+'Bestätigen und Abbrechen',choose:special}]:[]),...rest,
+    ...(frage?[{alias:ED+'Rückfrage',if:[{condition:'template',value_template:'{{ rueckfrage | default(false) }}'}],then:[go('script.sprachbefehle_rueckfrage',V),{stop:'wartet auf Bestätigung'}]}]:[]),
+    {alias:ED+'Nutzung zählen',...ev('{{ trigger.id }}')},
+    ...(zeit?[{alias:ED+'Zeitangabe',if:[{condition:'template',value_template:'{{ verzoegerung | int(0) > 0 }}'}],then:[go('script.sprachbefehle_spaeter',V),{stop:'geplant'}]}]:[]),run];
+  for(const t of T)if(meta(t).rueckfrage)t.variables={...t.variables,frage:meta(t).frage||(d.script[key(t)]?.alias??key(t)).replace(/^Sprache /,'')+'. Soll ich das wirklich tun?'};
+  packDuck(d);
+  const n=topOf(h);if(n){
+    const L=topCmds(d).map(t=>[t.id,(d.script[key(t)].alias??key(t)).replace(/^Sprache /,'').replace(/[{}%]/g,''),MDI[mainIcon(t,d)]||'mdi:account-voice']),U='sensor.sprachbefehle_nutzung',R="(state_attr('sensor.sprachbefehle_rangliste', 'liste') or [])",at=(i,j,z)=>`{% set l = ${R} %}{{ l[${i}][${j}] if l | length > ${i} else '${z}' }}`;
+    d.template=[...arr(d.template),
+     {triggers:[{trigger:'event',event_type:'sprachbefehl_ausgefuehrt'}],sensor:[{name:'Sprachbefehle Nutzung',unique_id:'sprachbefehle_editor_nutzung',default_entity_id:U,icon:'mdi:counter',state:`{{ states('${U}') | int(0) + 1 }}`,attributes:{zaehler:`{% set z = state_attr('${U}', 'zaehler') or {} %}{% set k = trigger.event.data.id %}{{ dict(z, **{k: z.get(k, 0) + 1}) }}`}}]},
+     {sensor:[{name:'Sprachbefehle Rangliste',unique_id:'sprachbefehle_editor_rangliste',default_entity_id:'sensor.sprachbefehle_rangliste',icon:'mdi:trophy',state:`{% set l = state_attr('sensor.sprachbefehle_rangliste', 'liste') or [] %}{{ l[0][1] if l else 'leer' }}`,attributes:{liste:`{% set z = state_attr('${U}', 'zaehler') or {} %}{% set ns = namespace(l=[], o=[]) %}{% for x in ${JSON.stringify(L)} %}{% set ns.l = ns.l + [[0 - z.get(x[0], 0), loop.index, x]] %}{% endfor %}{% for x in ns.l | sort %}{% set ns.o = ns.o + [x[2]] %}{% endfor %}{{ ns.o[:${n}] }}`}}],
+      button:Array.from({length:n},(_,i)=>({name:at(i,1,'Platz '+(i+1)),unique_id:'sprachbefehle_editor_top_'+(i+1),default_entity_id:'button.sprachbefehl_top_'+(i+1),icon:at(i,2,'mdi:account-voice'),availability:`{{ ${R} | length > ${i} }}`,press:[{action:'script.turn_on',target:{entity_id:at(i,0,'')}}]}))}]}
+  /* den Satelliten, der gefragt wurde, an alle Abläufe weitergeben */
+  calc.variables.satellit="{{ trigger.satellite_id | default('', true) or (device_entities(trigger.device_id | default('', true)) | select('match', 'assist_satellite[.]') | first | default('')) }}";
+  {const w=x=>{if(!x||typeof x!=='object')return;if(x.variables?.zahl==='{{ zahl }}'&&x.variables!==calc.variables)x.variables.satellit="{{ satellit | default('') }}";Object.values(x).forEach(w)};w(h[ak]);for(const[k,s]of Object.entries(d.script))if(/^sprachbefehle_/.test(k))w(s)}
+  return d}
+function unpack(d){
+  unpackDuck(d);
+  const h=hub(d);if(!h)return;h.triggers=arr(h.triggers).filter(t=>!String(t.id??'').startsWith('editor_'));const ak=h.actions?'actions':'action';h[ak]=arr(h[ak]).filter(a=>!String(a?.alias??'').startsWith(ED));
+  const rs=h[ak].find(a=>typeof a.set_conversation_response==='string'),x=rs?.set_conversation_response,i=x?x.indexOf(MARK):-1;if(i>=0)rs.set_conversation_response=x.slice(i+MARK.length,x.lastIndexOf(MEND));
+  const run=h[ak].find(a=>svc(a)==='script.turn_on');if(run?.data?.variables){delete run.data.variables.zahl;delete run.data.variables.ziel;delete run.data.variables.satellit;if(!Object.keys(run.data.variables).length)delete run.data.variables;if(!Object.keys(run.data).length)delete run.data}
+  delete d.script.sprachbefehle_rueckfrage;delete d.script.sprachbefehle_spaeter;delete d.script.sprachbefehle_ausfuehren;delete d.script.sprachbefehle_anschluss;delete d.script.sprachbefehle_wecker;if(run?.target?.entity_id==='script.sprachbefehle_ausfuehren'){run.target.entity_id='{{ trigger.id }}'}
+  if(d.template){d.template=arr(d.template).filter(x=>!JSON.stringify(x).includes('"unique_id":"sprachbefehle_editor_'));if(!d.template.length)delete d.template}}
+
+/* ---------- Schritte ---------- */
+const svc=s=>s.action??s.service;
+const ent=s=>arr(s.target?.entity_id??s.data?.entity_id??s.entity_id);
+const kind=s=>typeof s!=='object'||!s||s instanceof Tag?'raw':svc(s)?'act':'delay'in s?'delay':'wait_template'in s?'wait':'if'in s?'if':'parallel'in s?'par':'raw';
+const secs=d=>{if(typeof d==='number')return d;if(d&&typeof d==='object')return(+d.hours||0)*3600+(+d.minutes||0)*60+(+d.seconds||0);const p=String(d).split(':').map(Number);return p.some(isNaN)?NaN:p.reduce((a,b)=>a*60+b,0)};
+const hms=n=>[n/3600|0,(n%3600)/60|0,Math.round(n%60)].map(x=>String(x).padStart(2,'0')).join(':');
+const OFF="in ['off', 'unavailable', 'unknown']";
+const plain=t=>{t=String(t);let m=t.match(/^\{\{\s*states\('([^']+)'\)\s+(not )?in \['off', 'unavailable', 'unknown'\]\s*\}\}$/);if(m)return pretty(m[1])+(m[2]?' ist an':' ist aus');m=t.match(/^\{\{\s*is_state\('([^']+)',\s*'([^']+)'\)\s*\}\}$/);return m?pretty(m[1])+' ist '+m[2]:t};
+const condText=c=>arr(c).map(x=>typeof x==='string'?plain(x):x.condition==='template'?plain(x.value_template):x.condition==='state'?arr(x.entity_id).map(pretty).join(', ')+' ist '+arr(x.state).join(' oder '):dump(x).trim()).join(' und ');
+function describe(s){switch(kind(s)){
+  case'act':{const a=svc(s);if(a.startsWith('script.')&&!(a in ACT))return['Baustein: '+(doc.script[a.slice(7)]?.alias??pretty(a)).replace(/^Sprache /,''),Object.values(s.data||{}).join(', ')];
+    const d=Object.entries(s.data||{}).filter(([k])=>k!=='entity_id').map(([k,v])=>k==='volume_level'&&typeof v==='number'?Math.round(v*100)+' %':typeof v==='object'?JSON.stringify(v):nice(v)).join(', ');
+    return[(ACT[a]||a)+(d?': '+d:''),ent(s).map(pretty).join(', ')||(FREE.test(a)?'Nachricht':'Kein Gerät gewählt')]}
+  case'delay':{const n=secs(s.delay);return['Warten',isNaN(n)?String(s.delay):n+' Sekunden']}
+  case'wait':return['Warten, bis '+plain(s.wait_template),s.timeout?'höchstens '+secs(s.timeout)+' Sekunden':''];
+  case'if':return['Wenn '+condText(s.if),''];
+  case'par':return['Gleichzeitig',arr(s.parallel).length+' Spuren starten zusammen. Weiter geht es, wenn alle fertig sind.'];
+  default:return[s?.alias||(s?.condition?'Nur weiter, wenn '+condText(s):'Eigener Schritt'),s?.condition?'':Object.keys(s||{}).join(', ')]}}
+const FREE=/^(persistent_notification|notify|telegram_bot)\./;
+const iconOf=s=>{const k=kind(s);if(k!=='act')return k;const a=svc(s).split('.')[0],e=(ent(s)[0]||'').split('.')[0];return a==='homeassistant'&&e==='input_boolean'?'switch':a==='homeassistant'&&IC[e]?e:IC[a]?a:'raw'};
+const mainIcon=(t,d=doc)=>{let r='talk';const w=l=>arr(l).forEach(s=>{const k=kind(s);if(k==='act'){const c=svc(s).match(/^script\.(?!turn_o|toggle)(.+)/);if(c&&d.script[c[1]])w(d.script[c[1]].sequence.filter(x=>kind(x)==='act').slice(-1));else r=iconOf(s)}else if(k==='par')arr(s.parallel).forEach(l=>w(l.sequence??[l]))});w(d.script[key(t)]?.sequence);return r};
+const vUp=e=>"{% set v = state_attr('"+e+"', 'volume_level') | float(0) %}{{ [v + 0.05, [v, 0.6] | max] | min | round(2) }}",vDown=e=>"{% set v = state_attr('"+e+"', 'volume_level') | float(0) %}{{ [v - 0.05, 0] | max | round(2) }}",vNum='{{ [zahl, 60] | min / 100 }}';
+const nice=v=>{v=String(v);if(/\bzahl\b/.test(v)&&/\{\{/.test(v))return'Zahl aus dem Satz'+(/60/.test(v)?' (höchstens 60)':'');const m=v.match(/v ([+-]) 0\.(\d\d)/);return m?(m[1]==='+'?'lauter um ':'leiser um ')+ +m[2]+' %':v};
+const S=(a,e,d)=>({action:a,target:{entity_id:e},...(d?{data:d}:{})});
+const PAL=[
+ ['Einschalten','Lampe, Steckdose, Verstärker',()=>S('homeassistant.turn_on','')],['Ausschalten','Beliebiges Gerät',()=>S('homeassistant.turn_off','')],
+ ['Lautstärke setzen','0.3 entspricht 30 %',()=>S('media_player.volume_set','',{volume_level:.3})],['Eingang wählen','z. B. TV Audio',()=>S('media_player.select_source','',{source:'TV Audio'})],
+ ['Radio-Favorit','Nummer aus der HEOS-App',()=>S('media_player.play_media','',{media_content_type:'favorite',media_content_id:'1'})],['App starten','Netflix über Android TV Remote',()=>S('remote.turn_on','',{activity:'netflix://'})],
+ ['Rollladen öffnen','Oder schließen',()=>S('cover.open_cover','')],['Temperatur setzen','Thermostat',()=>S('climate.set_temperature','',{temperature:21})],['Szene aktivieren','',()=>S('scene.turn_on','')],
+ ['Ansage sprechen','Über den Satelliten',()=>S('assist_satellite.announce','',{message:'Fertig.'})],
+ ['Nachricht im Dashboard','Hinweis in Home Assistant',()=>({action:'persistent_notification.create',data:{title:'Sprachbefehl',message:'Erledigt.'}})],['Warten','Feste Zeit',()=>({delay:'00:00:05'})],['Warten, bis etwas an ist','Mit Zeitlimit',()=>({wait_template:"{{ states('') not "+OFF+" }}",timeout:'00:00:20',continue_on_timeout:false})],
+ ['Wenn / Dann / Sonst','Verzweigung',()=>({if:[{condition:'state',entity_id:'',state:'on'}],then:[],else:[]})],['Gleichzeitig','Mehrere Spuren parallel',()=>({parallel:[{sequence:[]},{sequence:[]}]})],['Skript starten','Anderen Ablauf aufrufen',()=>S('script.turn_on','')],['Eigener Schritt','Freies YAML',()=>S('homeassistant.toggle','')]];
+
+const dlg=$('dlg');const show=(...k)=>{dlg.replaceChildren(...k.flat().filter(Boolean));if(!dlg.open)dlg.showModal()};const close=()=>dlg.close();
+const field=(l,node)=>el('label',{},l,node);
+const btn=(t,f,c='')=>el('button',{type:'button',className:c,onclick:f},t);
+function palette(list,at){show(el('h2',{},'Schritt einfügen'),btn('Gerät auswählen',()=>{close();deviceStep(s=>change(()=>list.splice(at,0,s)))},'main'),el('p',{},'Oder direkt einen Schritt:'),el('div',{className:'pal'},PAL.map(([t,d,f])=>el('button',{type:'button',onclick(){const s=f();close();openStep=s;change(()=>list.splice(at,0,s))}},t,el('small',{},d)))),el('div',{className:'btns'},btn('Abbrechen',close)))}
+
+/* ---------- Geräteauswahl ---------- */
+const dlg2=$('dlg2'),close2=()=>dlg2.close(),show2=(...k)=>{dlg2.replaceChildren(...k.flat().filter(Boolean));if(!dlg2.open)dlg2.showModal()};
+const DOM={light:'Licht',switch:'Schalter',cover:'Rollläden',climate:'Heizung',media_player:'Medien',scene:'Szenen',script:'Skripte',vacuum:'Saugroboter',select:'Auswahlfelder',button:'Tasten',fan:'Lüfter',remote:'Fernbedienungen',input_boolean:'Helfer',assist_satellite:'Satelliten',sensor:'Messwerte',binary_sensor:'Fenster, Türen, Bewegung',weather:'Wetter',camera:'Kameras',calendar:'Kalender',number:'Zahlenwerte',input_number:'Zahlen-Helfer'};
+const READ=['camera','calendar','sensor','binary_sensor','weather','number','input_number'];
+function pick(cb,only,title='Gerät auswählen'){dlg2.oninput=null;
+  const q=el('input',{id:'pq',placeholder:'Name oder Raum, z. B. Küche Licht',oninput:draw}),ty=el('select',{id:'pt',onchange:draw},el('option',{value:''},'Alle Arten'),Object.entries(DOM).map(([k,v])=>el('option',{value:k},v))),out=el('div',{className:'found'});
+  const own=new Set(cmds().map(t=>t.id)),all=entities().filter(e=>!own.has(e)).map(e=>({e,n:pretty(e),a:areas[e]||'',d:e.split('.')[0]})).filter(x=>x.d in DOM&&(!only||only(x.d))).sort((a,b)=>(a.a||'~').localeCompare(b.a||'~','de')||a.n.localeCompare(b.n,'de'));
+  function draw(){const w=q.value.toLowerCase().split(/\s+/).filter(Boolean),hit=all.filter(x=>(!ty.value||x.d===ty.value)&&w.every(z=>(x.e+' '+x.n+' '+x.a+' '+DOM[x.d]).toLowerCase().includes(z)));let g=null;const k=[];
+    for(const x of hit.slice(0,100)){const t=x.a||'Ohne Raum';if(t!==g)k.push(el('h3',{},g=t));k.push(el('button',{type:'button',onclick(){cb(x.e)}},x.n,el('small',{},DOM[x.d]+' · '+x.e)))}
+    if(hit.length>100)k.push(el('p',{style:'padding:0 12px'},'Noch '+(hit.length-100)+' weitere. Grenze die Suche ein.'));
+    out.replaceChildren(...(k.length?k:[el('p',{style:'padding:0 12px'},'Nichts gefunden.')]))}
+  draw();show2(el('h2',{},title),Object.keys(names).length?null:el('p',{className:'note'},'Die Geräte aus Home Assistant sind noch nicht geladen. Hier stehen nur die aus deiner Datei.'),el('div',{className:'with'},q,ty),out,el('div',{className:'btns'},btn('Abbrechen',close2)));q.focus()}
+function withPick(l,inp,multi){return el('div',{},field(l,inp),el('div',{className:'btns'},btn('Gerät auswählen',()=>pick(e=>{close2();inp.value=multi&&inp.value.trim()?inp.value.trim().replace(/,$/,'')+', '+e:e}))))}
+const on=['Einschalten',e=>S('homeassistant.turn_on',e)],off=['Ausschalten',e=>S('homeassistant.turn_off',e)],tog=['Umschalten',e=>S('homeassistant.toggle',e)];
+const DO={light:[on,off,tog,['Helligkeit aus dem Satz',e=>S('light.turn_on',e,{brightness_pct:'{{ zahl }}'})],['Auf 50 % dimmen',e=>S('light.turn_on',e,{brightness_pct:50})]],switch:[on,off,tog],fan:[on,off],input_boolean:[on,off,tog],cover:[['Öffnen',e=>S('cover.open_cover',e)],['Schließen',e=>S('cover.close_cover',e)],['Anhalten',e=>S('cover.stop_cover',e)],['Position aus dem Satz',e=>S('cover.set_cover_position',e,{position:'{{ zahl }}'})]],climate:[['Temperatur aus dem Satz',e=>S('climate.set_temperature',e,{temperature:'{{ zahl }}'})],['Temperatur setzen (21)',e=>S('climate.set_temperature',e,{temperature:21})]],
+ media_player:[['Einschalten',e=>S('media_player.turn_on',e)],['Ausschalten',e=>S('media_player.turn_off',e)],['Lauter',e=>S('media_player.volume_set',e,{volume_level:vUp(e)})],['Leiser',e=>S('media_player.volume_set',e,{volume_level:vDown(e)})],['Lautstärke aus dem Satz',e=>S('media_player.volume_set',e,{volume_level:vNum})],['Lautstärke 30 %',e=>S('media_player.volume_set',e,{volume_level:.3})],['Eingang wählen (TV Audio)',e=>S('media_player.select_source',e,{source:'TV Audio'})],['Radio-Favorit 1',e=>S('media_player.play_media',e,{media_content_type:'favorite',media_content_id:'1'})],['Pause',e=>S('media_player.media_pause',e)],['Weiter abspielen',e=>S('media_player.media_play',e)]],
+ scene:[['Aktivieren',e=>S('scene.turn_on',e)]],script:[['Starten',e=>S('script.turn_on',e)],['Abbrechen',e=>S('script.turn_off',e)]],vacuum:[['Losfahren',e=>S('vacuum.start',e)],['Pausieren',e=>S('vacuum.pause',e)],['Zur Station',e=>S('vacuum.return_to_base',e)]],button:[['Drücken',e=>S('button.press',e)]],select:[['Auswahl setzen',e=>S('select.select_option',e,{option:''})]],remote:[['Einschalten',e=>S('remote.turn_on',e)],['Netflix starten',e=>S('remote.turn_on',e,{activity:'netflix://'})],['Prime Video starten',e=>S('remote.turn_on',e,{activity:'https://app.primevideo.com'})]],assist_satellite:[['Ansage sprechen',e=>S('assist_satellite.announce',e,{message:'Fertig.'})]]};
+function deviceStep(cb){pick(e=>show2(el('h2',{},pretty(e)),el('p',{},'Was soll passieren?'),el('div',{className:'pal'},(DO[e.split('.')[0]]||[on,off]).map(([t,f])=>btn(t,()=>{close2();cb(f(e))}))),el('div',{className:'btns'},btn('Anderes Gerät',()=>deviceStep(cb)),btn('Abbrechen',close2))),d=>!READ.includes(d))}
+
+/* ---------- Antwort ---------- */
+const valueOf=e=>{const d=e.split('.')[0];return d==='calendar'?"{{ state_attr('"+e+"', 'message') or 'nichts' }}":d==='binary_sensor'?"{{ 'offen' if is_state('"+e+"', 'on') else 'geschlossen' }}":d==='climate'?"{{ state_attr('"+e+"', 'current_temperature') | string | replace('.', ',') }} Grad":['sensor','number','input_number'].includes(d)?"{{ states('"+e+"', rounded=True, with_unit=True)"+SPEAK+" }}":d==='weather'?"{{ state_attr('"+e+"', 'temperature') | string | replace('.', ',') }} Grad":"{{ 'aus' if is_state('"+e+"', 'off') else 'an' }}"};
+function valueInto(inp,done){pick(e=>{close2();const x=pretty(e)+': '+valueOf(e);inp.value=inp.value.trim()?inp.value.trim()+' '+valueOf(e):x;done?.()},d=>!['scene','script','button','remote','select','camera'].includes(d))}
+function numBtn(ta,done){return btn('Zahl einfügen',()=>{const at=ta.selectionStart??ta.value.length,I=(id,v)=>el('input',{id,type:'number',min:0,max:100,value:v}),a=I('nv',10),b=I('nb',60),c=I('ns',5);
+  show2(el('h2',{},'Zahl im Satz'),el('p',{},'Der Befehl versteht dann jede dieser Zahlen. Als Aktion wählst du beim Gerät „… aus dem Satz“.'),field('Von',a),field('Bis',b),field('Schrittweite',c),el('div',{className:'btns'},btn('Einfügen',()=>{const l=[];for(let n=Math.max(0,+a.value);n<=Math.min(100,+b.value);n+=Math.max(1,+c.value||1))l.push(num(n));if(!l.length)return toast('Bitte einen gültigen Bereich angeben.');const g='('+l.join('|')+')',L=ta.value.slice(0,at),R=ta.value.slice(at);ta.value=L+(L&&!/\s$/.test(L)?' ':'')+g+(R&&!/^\s/.test(R)?' ':'')+R;close2();done?.()},'main'),btn('Abbrechen',close2)))})}
+/* Fertige Lautstärke-Befehle, ersetzen die frühere eigene Automation */
+const hasVol=()=>/media_player\.volume_set/.test(JSON.stringify(cmds().map(t=>scr(t)?.sequence)));
+const volumeFor=()=>pick(e=>{close2();$('warn').hidden=true;openStep=null;change(()=>{addVolume(e);cur=cmds().length-3});toast('Lautstärke-Befehle für '+pretty(e)+' hinzugefügt.')},d=>d==='media_player');
+function addVolume(AMP){const g='[(Radio|Musik|Verstärker|Fernseher)] [etwas] ',m='(Mach|Mache) [(das|den|die)] ',z='('+[10,15,20,25,30,35,40,45,50,55,60].map(num).join('|')+')';
+  for(const[k,n,c,v]of[['lauter','Lauter',[g+'lauter',m+g+'lauter'],vUp(AMP)],['leiser','Leiser',[g+'leiser',m+g+'leiser'],vDown(AMP)],['lautstaerke','Lautstärke auf Wert',['[(Stell|Stelle)] [die] Lautstärke [(vom|am) (Radio|Verstärker|Fernseher)] auf '+z+' [Prozent]'],vNum]]){
+    const q=freeKey('sprache_'+k);doc.script[q]={alias:'Sprache '+n,mode:'restart',sequence:[{condition:'template',value_template:"{{ states('"+AMP+"') not "+OFF+" }}"},S('media_player.volume_set',AMP,{volume_level:v})]};
+    cmds().push({trigger:'conversation',id:'script.'+q,command:c});setResp(hub(doc),'script.'+q,"{{ 'Der Verstärker ist aus.' if is_state('"+AMP+"', 'off') else 'Okay.' }}")}}
+const readable=(x,st={})=>x.replace(/\{\{ '([^']*)' if is_state\('([^']+)', '([^']+)'\) else '([^']*)' \}\}/g,(m,a,e,v,b)=>e in st||e in live?((st[e]??live[e])===v?a:b):m).replace(/\{\{.*?\}\}/g,m=>{const e=[...refs(m)][0];return'['+(e?'Wert von '+pretty(e):'Wert')+']'}).replace(/\{%.*?%\}/g,'');
+
+/* ---------- Zusammenfassen ---------- */
+function sumUp(t){const a=arr(t.command),b=compress(a.map(clean)),fx=compress(a.map(flex)),cnt=l=>new Set(l.flatMap(x=>expand(x).r).map(norm)).size;
+  const card=(ti,l,d)=>el('div',{},el('h3',{style:'margin-top:16px;font-size:18px'},ti),el('p',{},d),el('pre',{},l.join('\n')),btn('Diese Fassung übernehmen',()=>{close();change(()=>t.command=l);toast(a.length+(a.length===1?' Zeile':' Zeilen')+' zu '+l.length+' zusammengefasst.')}));
+  if(!a.length)return toast('Gib zuerst Sätze ein.');
+  show(el('h2',{},'Sätze zusammenfassen'),card('Genau diese Sätze',b,a.length+' → '+b.length+' Zeilen, '+cnt(b)+' erkannte Sätze'),card('Flexibler',fx,fx.length+' Zeilen, '+cnt(fx)+' erkannte Sätze. Artikel dürfen fehlen, „an“ und „ein“ gelten beide.'),el('div',{className:'btns'},btn('Abbrechen',close)))}
+
+/* ---------- Simulation: rechnet nur, schaltet nichts ---------- */
+const RESULT={turn_on:'on',turn_off:'off',open_cover:'open',close_cover:'closed',start:'cleaning',pause:'paused',return_to_base:'returning',media_pause:'paused',media_play:'playing',play_media:'playing'};
+function runSim(seq,st,manual){
+  const log=[],ask=new Map(),man=new Set(),ready={};let n=0;const get=e=>{if(!ask.has(e))ask.set(e,new Set(['off','on']));return st[e]??live[e]??'off'};
+  const evalT=x=>{x=String(x).trim();let m=x.match(/^\{\{\s*states\('([^']+)'\)\s+(not )?in \['off', 'unavailable', 'unknown'\]\s*\}\}$/);if(m){const off=['off','unavailable','unknown'].includes(get(m[1]));return{v:m[2]?!off:off,e:m[1]}}m=x.match(/^\{\{\s*is_state\('([^']+)',\s*'([^']+)'\)\s*\}\}$/);if(m){const g=get(m[1]);ask.get(m[1]).add(m[2]);return{v:g===m[2],e:m[1]}}man.add(x);return{v:manual[x]??true}};
+  const cond=c=>Array.isArray(c)?c.every(cond):typeof c==='string'?evalT(c).v:c.condition==='template'?evalT(c.value_template).v:c.condition==='state'&&!c.attribute&&!c.for?arr(c.entity_id).every(e=>{const g=get(e);arr(c.state).forEach(z=>ask.get(e).add(String(z)));return arr(c.state).map(String).includes(g)}):c.condition==='and'?arr(c.conditions).every(cond):c.condition==='or'?arr(c.conditions).some(cond):c.condition==='not'?!arr(c.conditions).some(cond):evalT(condText(c)).v;
+  const put=(t,d,x,sub='',bad=false)=>log.push({t,d,x,sub,bad,n:n++});
+  function run(list,t,lane,depth){if(depth>6){put(t,0,'Skripte rufen sich gegenseitig auf',lane,true);return{t,stop:true}}
+    for(const s of arr(list)){const k=kind(s),[a,b]=describe(s);if(s?.enabled===false)continue;
+      if(k==='delay'){const d=secs(s.delay)||0;put(t,d,a+' '+b,lane);t+=d}
+      else if(k==='wait'){const w=evalT(s.wait_template),lim=secs(s.timeout||0)||0;if(w.v){const d=Math.max(0,(ready[w.e]??0)-t);put(t,d,a,(lane?lane+' · ':'')+(d?'angenommen 3 Sekunden Startzeit':'schon erfüllt'));t+=d}else{put(t,lim,a,(lane?lane+' · ':'')+(lim?'nicht erfüllt, Zeitlimit erreicht':'nicht erfüllt, wartet endlos'),true);t+=lim;if(!lim||s.continue_on_timeout===false)return{t,stop:true}}}
+      else if(k==='if'){const y=cond(s.if);put(t,0,a+': '+(y?'ja':'nein'),lane);const z=run(y?s.then:s.else,t,lane,depth);t=z.t;if(z.stop)return z}
+      else if(k==='par'){let e=t,stop=false;arr(s.parallel).forEach((l,j)=>{const z=run(l.sequence??[l],t,(lane?lane+', ':'')+'Spur '+(j+1),depth);e=Math.max(e,z.t);stop=stop||z.stop});t=e;if(stop)return{t,stop}}
+      else if(k==='act'){const v=svc(s),call=v.match(/^script\.(?!turn_o|toggle)(.+)/);
+        if(call||(v==='script.turn_on')){for(const q of call?[call[1]]:ent(s).map(x=>x.slice(7))){const z0=doc.script[q];put(t,0,a+(call?'':' · '+b),lane+(z0?'':(lane?' · ':'')+'nicht in dieser Datei, Inhalt unbekannt'));if(z0){const vars=s.data||{},sq=load(dump(z0.sequence).replace(/\{\{\s*(\w+)\s*\}\}/g,(m,w)=>w in vars?String(vars[w]):m)),z=run(sq,t,(lane?lane+' · ':'')+(z0.alias||q).replace(/^Sprache /,''),depth+1);if(call)t=z.t}}}
+        else{const miss=!ent(s).filter(Boolean).length&&!FREE.test(v);put(t,0,a+' · '+b,lane,miss);const nx=RESULT[v.split('.')[1]];for(const e of ent(s)){if(v.endsWith('.toggle'))st[e]=get(e)==='off'?'on':'off';else if(nx){if(nx==='on'&&(st[e]??live[e]??'off')==='off')ready[e]=t+3;st[e]=nx==='playing'?'playing':nx}}}}
+      else if(s&&'stop'in s){put(t,0,'Ablauf endet hier',String(s.stop??''));return{t,stop:true}}
+      else if(s?.condition){const y=cond(s);put(t,0,a+': '+(y?'ja':'nein, Ablauf endet'),lane);if(!y)return{t,stop:true}}
+      else put(t,0,a,(lane?lane+' · ':'')+'wird nicht simuliert')}
+    return{t,stop:false}}
+  const z=run(seq,0,'',0);log.sort((a,b)=>a.t-b.t||a.n-b.n);return{log,end:Math.max(z.t,...log.map(x=>x.t+x.d),0),ask,man}}
+function simulate(t){
+  const st={},manual={},say=arr(t.command).map(x=>expand(String(x)).r[0]).find(Boolean)||'',inp=el('input',{id:'simsay',value:say,oninput:draw}),hit=el('p'),box=el('div'),ctl=el('div'),out=el('div');let at=t;
+  function draw(){const v=norm(inp.value),n=v?find(v):undefined;box.hidden=n===undefined;if(n===undefined){hit.className='note';hit.textContent=v?'Nicht verstanden. Kein Befehl passt genau zu diesem Satz.':'Gib einen Satz ein.';return}
+    at=cmds()[n];hit.className='';hit.textContent='Verstanden: '+nameOf(at);
+    const zn=numOf(meta(at).zeit?noTime(inp.value):inp.value),seq=load(dump(scr(at)?.sequence||[]).replace(/\{\{ \[zahl, 60\] \| min \/ 100 \}\}/g,()=>'auf '+Math.min(zn,60)+' %').replace(/\{\{ zahl \}\}/g,()=>String(zn))),x=runSim(seq,{...st},manual);
+    ctl.replaceChildren(...(x.ask.size||x.man.size?[el('h3',{style:'font-size:18px;margin-top:12px'},'Ausgangslage')]:[]),...[...x.ask].map(([e,o])=>field(pretty(e)+' ist',el('select',{id:'st-'+e,onchange(){st[e]=this.value;draw();$('st-'+e)?.focus()}},[...new Set([...o,st[e]??live[e]??'off'])].map(v=>el('option',{value:v,selected:v===(st[e]??live[e]??'off')},{on:'an',off:'aus',cleaning:'reinigt',open:'offen',closed:'geschlossen'}[v]||v))))),...[...x.man].map((m,i)=>el('label',{className:'pick'},el('input',{type:'checkbox',id:'man-'+i,checked:manual[m]??true,onchange(){manual[m]=this.checked;draw()}}),'Trifft zu: '+m)));
+    const tot=x.end||1;out.replaceChildren(...[el('div',{className:'answer'},'„'+meta(at).rueckfrage?askText(at)+' Zum Bestätigen sag: Ja, bitte.':secsIn(v)&&meta(at).zeit?'Okay, in '+secsIn(v)/60+' Minuten.':readable(respOf(at)||resps(hub(doc)).def,st)+'“'),el('ol',{className:'sim'},x.log.map(l=>{const b=el('i');b.style.left=Math.min(97,l.t/tot*100)+'%';b.style.width=l.d/tot*100+'%';return el('li',{},el('time',{},l.t+' s'),el('div',{className:l.bad?'bad':''},l.x,l.sub?el('small',{},l.sub):null),el('div',{className:'bar'},b))})),inWindow(at,secsIn(v)*1000)?null:el('p',{className:'note'},'Zu diesem Zeitpunkt gesperrt, erlaubt von '+meta(at).zeitraum.von+' bis '+meta(at).zeitraum.bis+' Uhr.'),meta(at).rueckfrage||(secsIn(v)&&meta(at).zeit)?el('p',{},(meta(at).rueckfrage?'Der Ablauf startet erst nach deiner Bestätigung':'Der Ablauf startet')+(secsIn(v)&&meta(at).zeit?' in '+secsIn(v)/60+' Minuten.':'.')):null,el('p',{},x.log.length?'Dauer des Ablaufs: '+x.end+' Sekunden, ohne Reaktionszeit der Geräte.':'Keine Schritte. Der Befehl gibt nur die Antwort aus.')].filter(Boolean),
+      ...issues[n].map(m=>el('p',{className:'note'},m)));}
+  const lv=el('div',{className:'answer live',hidden:true}),real=btn('Wirklich ausführen',async()=>{if(last!==saved)return toast('Speichere zuerst, damit Home Assistant den aktuellen Stand kennt.');real.disabled=true;try{const x=await api('test',{text:inp.value});lv.textContent=(x.ok?'Home Assistant antwortet: ':'Nicht verstanden: ')+(x.speech||'(keine Antwort)');lv.hidden=false}catch(e){toast(e.message)}real.disabled=false});box.append(ctl,out);show(el('h2',{},'Simulation'),el('p',{},'Der Probelauf schaltet nichts und geht vom aktuellen Zustand deiner Geräte aus. „Wirklich ausführen“ schickt den Satz an Home Assistant.'),field('Du sagst',inp),el('div',{className:'btns'},mic(x=>{inp.value=x;draw()},'Satz einsprechen')),hit,box,lv,el('div',{className:'btns'},real,btn('Schließen',close)));draw()}
+$('checkall').onclick=()=>{const bad=cmds().map((t,i)=>i).filter(i=>issues[i].length),tot=index.size;
+  show(el('h2',{},'Befehlsprüfung'),el('p',{},cmds().length+' Befehle, '+tot+' erkannte Sätze. '+(bad.length?bad.length+(bad.length===1?' Befehl hat':' Befehle haben')+' Hinweise:':'Alles in Ordnung.')),el('ul',{className:'hits'},bad.map(i=>el('li',{},el('button',{type:'button',onclick(){cur=i;openStep=null;close();render()}},nameOf(cmds()[i]),issues[i].map(x=>el('small',{},x)))))),Object.keys(names).length?null:el('p',{},'Mit geladener Geräteliste prüft der Editor auch, ob alle Geräte wirklich existieren.'),el('div',{className:'btns'},btn('Schließen',close)))};
+
+/* ---------- Einsprechen ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function browserDic(){if(!SR)return null;const H={};let rec=null,on=false,code='';const ERR={'not-allowed':'not_granted','service-not-allowed':'not_granted','audio-capture':'upstream_error',network:'upstream_error','language-not-supported':'unavailable'};
+  return{onPartial:f=>H.p=f,onFinal:f=>H.f=f,onState:f=>H.s=f,
+   start:()=>new Promise((ok,no)=>{rec=new SR();rec.lang='de-DE';rec.interimResults=true;rec.continuous=false;on=false;code='';H.s({state:'starting'});
+     rec.onstart=()=>{on=true;H.s({state:'listening'});ok()};
+     rec.onresult=e=>{let live='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)H.f({text:x[0].transcript});else live+=x[0].transcript}if(live)H.p({text:live})};
+     rec.onerror=e=>{code=ERR[e.error]||'';if(e.error==='no-speech')toast('Ich habe nichts gehört. Versuche es noch einmal.')};
+     rec.onend=()=>{if(!on||code==='not_granted'){H.s({state:'idle'});no({code:code||'upstream_error'});if(on&&code)toast(REASON[code])}else H.s({state:'idle',reason:code||'stopped'})};
+     try{rec.start()}catch{H.s({state:'idle'});no({code:'upstream_error'})}}),
+   stop:async()=>{try{rec?.stop()}catch{}}}}
+let dic=null,noDic=!SR,sink=null,heard='',sentOpen=false;
+const E1=['','ein','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn'],Z=['','','zwanzig','dreißig','vierzig','fünfzig','sechzig','siebzig','achtzig','neunzig'];
+const num=n=>n===0?'null':n===1?'eins':n===100?'hundert':n<20?E1[n]:(n%10?E1[n%10]+'und':'')+Z[n/10|0];
+const clean=x=>x.replace(/%/g,' Prozent').replace(/\b\d{1,3}\b/g,d=>+d<=100?num(+d):d).replace(/[.,!?;:„“"]/g,' ').replace(/^\s*(okay|ok|hey)\s+nabu\b/i,'').replace(/\s+/g,' ').trim();
+/* Satz lockern: Artikel dürfen fehlen, an und ein gelten beide */
+const flex=x=>{x=clean(x);if(/\[/.test(x))return x;return x.replace(/^(schalte|schalt|mach|mache)(?=\s)/i,'(Schalte|Schalt|Mach)').replace(/(\s)(der|die|das|den|dem)(?=\s)/gi,'$1[$2]').replace(/^(\(Schalte\|Schalt\|Mach\).*\s)(an|ein)$/i,'$1(an|ein)')};
+const REASON={not_granted:'Das Mikrofon ist nicht erlaubt. Öffne Home Assistant per HTTPS und erlaube es im Browser. Tippen geht immer.',unavailable:'Einsprechen ist hier nicht verfügbar. Du kannst weiter tippen.',rate_limited:'Gerade zu viele Aufnahmen. Versuche es gleich noch einmal.',upstream_error:'Das Mikrofon oder die Erkennung hat nicht geantwortet.'};
+const micUi=()=>document.querySelectorAll('.mic').forEach(b=>{b.hidden=!dic;const me=sink&&b===sink.b;b.setAttribute('aria-pressed',String(!!me));b.replaceChildren(ic('mic'),me?(heard||'Ich höre zu … Klick zum Beenden'):b.dataset.l)});
+const flush=()=>{const k=sink,x=clean(heard);sink=null;heard='';micUi();if(k&&x)k.cb(x)};
+function mic(cb,l='Einsprechen'){const b=el('button',{type:'button',className:'mic',hidden:!dic,onclick(){
+    if(sink){dic.stop().catch(()=>{});return}
+    sink={b,cb};heard='';const p=dic.start({language:'de'});micUi();p.catch(e=>{sink=null;heard='';micUi();if(REASON[e?.code])toast(REASON[e.code])})}},ic('mic'),l);b.dataset.l=l;b.setAttribute('aria-pressed','false');return b}
+Promise.resolve(browserDic()).then(d=>{dic=d;noDic=!d;if(d){let fin='';d.onPartial(e=>{if(sink){heard=fin+e.text;micUi()}});d.onFinal(e=>{fin+=e.text;heard=fin;micUi()});d.onState(e=>{if(e.state==='starting')fin='';if(e.state==='idle'){fin='';if(sink)flush();if(REASON[e.reason]&&e.reason!=='not_granted')toast(REASON[e.reason])}})}micUi();document.querySelectorAll('.nomic').forEach(x=>x.hidden=!noDic)}).catch(()=>{});
+
+let drag=null;
+const holds=(s,list)=>s&&typeof s==='object'&&Object.values(s).some(v=>v===list||(typeof v==='object'&&holds(v,list)));
+function slot(list,at){const b=el('div',{className:'slot',ondragover(e){if(drag&&!holds(drag.s,list)){e.preventDefault();b.classList.add('over')}},ondragleave(){b.classList.remove('over')},ondrop(e){e.preventDefault();const d=drag;if(!d||holds(d.s,list))return;change(()=>{const i=d.list.indexOf(d.s);d.list.splice(i,1);list.splice(d.list===list&&i<at?at-1:at,0,d.s)})}},el('button',{type:'button','aria-label':'Schritt hier einfügen',title:'Schritt einfügen',onclick:()=>palette(list,at)},ic('plus')));return b}
+function steps(list){return[...list.flatMap((s,i)=>[slot(list,i),node(s,list,i)]),slot(list,list.length)]}
+function node(s,list,i){
+  const[k1,k2]=describe(s),edit=openStep===s,a=kind(s)==='act'?svc(s):'';
+  const ref=a.startsWith('script.')&&!(a in ACT)?a.slice(7):'';
+  const n=el('div',{className:'node',draggable:!edit,ondragstart(e){e.stopPropagation();drag={s,list};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','schritt');n.classList.add('drag')},ondragend(){drag=null;n.classList.remove('drag');document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))}},
+   el('div',{className:'head'},ic(iconOf(s)),el('div',{className:'txt'},el('b',{},k1),k2&&el('span',{},k2)),
+    el('div',{className:'tools'},
+     [[ic('up'),'Nach oben',()=>change(()=>{list.splice(i,1);list.splice(i-1,0,s)}),i===0],[ic('down'),'Nach unten',()=>change(()=>{list.splice(i,1);list.splice(i+1,0,s)}),i===list.length-1],[ic('par'),'Gleichzeitig mit dem nächsten Schritt',()=>join(s,list,i),i===list.length-1],[ic('edit'),edit?'Schließen':'Bearbeiten',()=>{openStep=edit?null:s;render()},kind(s)==='par'],[ic('del'),'Löschen',()=>{change(()=>list.splice(i,1));toast('Schritt gelöscht. Mit „Rückgängig“ holst du ihn zurück.')}]].map(([t,l,f,d])=>el('button',{type:'button',title:l,'aria-label':l+': '+k1,disabled:!!d,onclick:f},t)))));
+  if(edit&&kind(s)!=='par')n.append(form(s,list,i));
+  if(ref&&doc.script[ref]&&!edit)n.append(el('details',{},el('summary',{},'Schritte im Baustein'),steps(doc.script[ref].sequence)));
+  if(kind(s)==='if'){s.then=arr(s.then);if(!Array.isArray(s.else))s.else=arr(s.else);
+    n.append(el('div',{className:'split'},[['Dann',s.then],['Sonst',s.else]].map(([t,l])=>el('div',{},el('h3',{},t),steps(l)))))}
+  if(kind(s)==='par'){s.parallel=arr(s.parallel).map(x=>x&&Array.isArray(x.sequence)?x:Array.isArray(x)?{sequence:x}:{sequence:x?.sequence?arr(x.sequence):[x]});n.classList.add('par');
+    n.append(el('div',{className:'split'},s.parallel.map((l,j)=>el('div',{},el('div',{className:'lane'},el('h3',{},'Spur '+(j+1)),s.parallel.length>1?el('button',{type:'button','aria-label':'Spur '+(j+1)+' löschen',title:'Spur löschen',onclick:()=>change(()=>s.parallel.splice(j,1))},ic('del')):null),steps(l.sequence)))),
+     el('div',{className:'btns'},btn('Spur hinzufügen',()=>change(()=>s.parallel.push({sequence:[]}))),btn('Wieder nacheinander',()=>change(()=>list.splice(i,1,...s.parallel.flatMap(l=>l.sequence))))))}
+  return n}
+const join=(s,list,i)=>change(()=>{const b=list[i+1],lanes=x=>kind(x)==='par'?arr(x.parallel):[{sequence:[x]}];list.splice(i,2,{parallel:[...lanes(s),...lanes(b)]})});
+function form(s,list,i){
+  const box=el('div'),k=kind(s),err=el('p',{className:'note',hidden:true});let save;
+  const inp=(id,v,p={})=>el('input',{id:'f-'+id,value:v??'',...p});
+  if(k==='act'){
+    const a=inp('act',svc(s),{list:'acts'}),e=inp('ent',ent(s).join(', '),{list:'ents',placeholder:'z. B. light.wohnzimmer'}),d=el('textarea',{id:'f-data',className:'code',rows:4,value:s.data&&Object.keys(s.data).length?dump(s.data):''}),c=el('input',{id:'f-cont',type:'checkbox',checked:!!s.continue_on_error,style:'width:22px;min-height:22px;vertical-align:middle;margin-right:8px'});
+    const call=(/^script\./.test(svc(s))&&!(svc(s)in ACT))||FREE.test(svc(s));
+    box.append(field('Aktion',a),call?'':withPick('Gerät (mehrere mit Komma trennen)',e,true),field('Werte (YAML, darf leer sein)',d),el('label',{},c,'Bei Fehler trotzdem weitermachen'));
+    save=()=>{const x=d.value.trim()?load(d.value):null;if(x&&typeof x!=='object')throw Error('Werte brauchen die Form „name: wert“.');
+      if(!/^[a-z_]+\.[a-z0-9_]+$/.test(a.value.trim()))throw Error('Aktionen heißen z. B. light.turn_on.');
+      const l=e.value.split(/,(?![^{]*\}\})/).map(v=>v.trim()).filter(Boolean);delete s.service;delete s.entity_id;s.action=a.value.trim();
+      if(!call){s.target={...(s.target||{}),entity_id:l.length>1?l:l[0]||''};if(x)delete x.entity_id}
+      if(x)s.data=x;else delete s.data;if(c.checked)s.continue_on_error=true;else delete s.continue_on_error}
+  }else if(k==='delay'&&!isNaN(secs(s.delay))){const v=inp('sec',secs(s.delay),{type:'number',min:0,step:1});box.append(field('Sekunden',v));save=()=>{s.delay=hms(Math.max(0,+v.value||0))}
+  }else if(k==='wait'){const m=String(s.wait_template).match(/^\{\{\s*states\('([^']*)'\) not in \['off', 'unavailable', 'unknown'\]\s*\}\}$/),v=inp('wt',m?m[1]:s.wait_template,m?{list:'ents'}:{}),t=inp('to',s.timeout?secs(s.timeout):20,{type:'number',min:1});
+    box.append(m?withPick('Warten, bis dieses Gerät an ist',v):field('Bedingung (Template)',v),field('Höchstens Sekunden',t));save=()=>{s.wait_template=m?"{{ states('"+v.value.trim()+"') not "+OFF+" }}":v.value;s.timeout=hms(+t.value||20)}
+  }else if(k==='if'&&arr(s.if).length===1&&arr(s.if)[0].condition==='state'&&Object.keys(arr(s.if)[0]).length<4){const c=arr(s.if)[0],e=inp('ce',arr(c.entity_id).join(', '),{list:'ents'}),v=inp('cs',arr(c.state).join(', '),{placeholder:'on, off, cleaning …'});
+    box.append(withPick('Gerät',e),field('Zustand (mehrere mit Komma)',v));const sp=x=>{const l=x.value.split(',').map(q=>q.trim()).filter(Boolean);return l.length>1?l:l[0]||''};save=()=>{c.entity_id=sp(e);c.state=sp(v)}
+  }else if(k==='if'){const t=el('textarea',{id:'f-if',className:'code',rows:5,value:dump(s.if)});box.append(field('Bedingung (YAML)',t));save=()=>{const x=load(t.value);if(!x)throw Error('Die Bedingung ist leer.');s.if=x}
+  }else{const t=el('textarea',{id:'f-raw',className:'code',rows:8,value:dump(s)});box.append(field('Schritt als YAML',t));save=()=>{const x=load(t.value);if(!x||typeof x!=='object'||Array.isArray(x))throw Error('Bitte genau einen Schritt eintragen.');list[i]=x}}
+  box.append(err,el('div',{className:'btns'},btn('Übernehmen',()=>{try{save()}catch(e){err.textContent=e.message.split('\n')[0];err.hidden=false;return}openStep=null;change()},'main'),btn('Abbrechen',()=>{openStep=null;render()}),btn('Duplizieren',()=>change(()=>list.splice(i+1,0,load(dump(s)))))));
+  return box}
+
+/* ---------- Standardbefehle zum Auswählen ---------- */
+const ART='[(das|den|die)]',WER='[(der|die|das)]',AN=['light','switch','fan','input_boolean','media_player','remote'];
+const STD=[
+ {k:'switch',t:'Schalte ein',x:'Schalte das Licht ein',d:AN,s:n=>[`(Schalte|Schalt|Mach) ${ART} ${n} (an|ein)`,`${n} (an|ein|einschalten|anschalten)`],a:e=>S(e.startsWith('media_player.')?'media_player.turn_on':'homeassistant.turn_on',e)},
+ {k:'switch',t:'Schalte aus',x:'Schalte das Licht aus',d:AN,s:n=>[`(Schalte|Schalt|Mach) ${ART} ${n} aus`,`${n} (aus|ausschalten)`],a:e=>S(e.startsWith('media_player.')?'media_player.turn_off':'homeassistant.turn_off',e)},
+ {k:'refresh',t:'Schalte um',x:'Schalte das Licht um',d:['light','switch','fan','input_boolean'],s:n=>[`(Schalte|Schalt) ${ART} ${n} um`],a:e=>S('homeassistant.toggle',e)},
+ {k:'cover',t:'Öffne',x:'Öffne den Rollladen',d:['cover'],s:n=>[`Öffne ${ART} ${n}`,`(Mach|Fahre) ${ART} ${n} (auf|hoch)`],a:e=>S('cover.open_cover',e)},
+ {k:'cover',t:'Schließe',x:'Schließe den Rollladen',d:['cover'],s:n=>[`(Schließe|Schließ) ${ART} ${n}`,`(Mach|Fahre) ${ART} ${n} (zu|runter)`],a:e=>S('cover.close_cover',e)},
+ {k:'climate',t:'Stelle auf Zahl',x:'Stelle die Heizung auf einundzwanzig',d:['light','climate','cover','media_player'],num:1,s:(n,o)=>[`(Stelle|Stell|Setze) ${ART} ${n} auf ${o.z} [${o.u}]`,`${n} auf ${o.z} [${o.u}]`],a:e=>({light:()=>S('light.turn_on',e,{brightness_pct:'{{ zahl }}'}),climate:()=>S('climate.set_temperature',e,{temperature:'{{ zahl }}'}),cover:()=>S('cover.set_cover_position',e,{position:'{{ zahl }}'}),media_player:()=>S('media_player.volume_set',e,{volume_level:vNum})})[e.split('.')[0]]()},
+ {k:'select',t:'Wechsle auf',x:'Wechsle den Verstärker auf Blu-ray',d:['media_player','select'],opt:1,s:(n,o)=>[`(Wechsle|Wechsel|Schalte|Stelle) ${ART} ${n} auf ${o.say}`],a:(e,o)=>e.startsWith('select.')?S('select.select_option',e,{option:o.v}):o.kind==='sound'?S('media_player.select_sound_mode',e,{sound_mode:o.v}):S('media_player.select_source',e,{source:o.v})},
+ {k:'talk',t:'Zeige oder sage Wert',x:'Zeige mir die Temperatur im Bad',d:['sensor','climate','weather','number','input_number'],s:n=>[`(Zeige|Zeig|Sage|Sag) [mir] ${ART} ${n}`,`Wie ist ${WER} ${n}`],r:(e,n)=>n+': '+valueOf(e)},
+ {k:'talk',t:'Frage nach Zustand',x:'Ist das Fenster offen',d:['binary_sensor','light','switch','cover','fan','media_player','input_boolean'],state:1,s:(n,o)=>[`Ist ${WER} ${n} (${o.on}|${o.off})`],r:(e,n,o)=>`${n} ist {{ '${o.on}' if ${o.test} else '${o.off}' }}.`},
+ {k:'camera',t:'Zeige Kamera',x:'Zeige mir die Kamera Einfahrt',d:['camera'],screen:1,s:n=>[`(Zeige|Zeig) [mir] ${ART} ${n} [auf dem (Fernseher|Bildschirm)]`],a:(e,o)=>S('camera.play_stream',e,{media_player:o.screen})},
+ {k:'play',t:'Starte',x:'Starte den Saugroboter',d:['vacuum','script','scene','button'],s:n=>[`(Starte|Start|Aktiviere) ${ART} ${n}`],a:e=>S({vacuum:'vacuum.start',script:'script.turn_on',scene:'scene.turn_on',button:'button.press'}[e.split('.')[0]],e)},
+ {k:'vacuum',t:'Schicke zur Station',x:'Schicke den Saugroboter zur Station',d:['vacuum'],s:n=>[`Schicke ${ART} ${n} (zur Station|nach Hause)`,`(Stoppe|Stopp) ${ART} ${n}`],a:e=>S('vacuum.return_to_base',e)},
+ {k:'wait',t:'Pause',x:'Pausiere die Musik',d:['media_player','vacuum'],s:n=>[`Pausiere ${ART} ${n}`,`${n} (Pause|pausieren)`],a:e=>S(e.startsWith('vacuum.')?'vacuum.pause':'media_player.media_pause',e)},
+ {k:'play',t:'Weiter',x:'Setze die Musik fort',d:['media_player','vacuum'],s:n=>[`Setze ${ART} ${n} fort`,`${n} (weiter|fortsetzen)`],a:e=>S(e.startsWith('vacuum.')?'vacuum.start':'media_player.media_play',e)},
+ {k:'media_player',t:'Lauter',x:'Mach das Radio lauter',d:['media_player'],s:n=>[`(Mach|Mache) ${ART} ${n} [etwas] lauter`,`${n} [etwas] lauter`],a:e=>S('media_player.volume_set',e,{volume_level:vUp(e)})},
+ {k:'media_player',t:'Leiser',x:'Mach das Radio leiser',d:['media_player'],s:n=>[`(Mach|Mache) ${ART} ${n} [etwas] leiser`,`${n} [etwas] leiser`],a:e=>S('media_player.volume_set',e,{volume_level:vDown(e)})}
+];
+/* Beispielsatz ohne Artikel, weil das Geschlecht des Gerätenamens unbekannt ist */
+const sample=x=>expand(String(x).replace(/\[\((?:(?:das|den|die|der|dem)\|?)+\)\] ?/g,'')).r[0];
+const spoken=x=>clean(String(x).replace(/[()[\]{}|\/_-]/g,' ')).replace(/'/g,'');
+function makeCmd(c){const k=freeKey('sprache_'+slug(c.name));doc.script[k]={alias:c.name,mode:'restart',sequence:c.steps};cmds().push({trigger:'conversation',id:'script.'+k,command:c.sents});if(c.resp)setResp(hub(doc),'script.'+k,c.resp);cur=cmds().length-1;openStep=null}
+function stateWords(e,at){const d=e.split('.')[0],c=at.device_class,t=`is_state('${e}', 'on')`;return d==='cover'?{on:'offen',off:'geschlossen',test:`not is_state('${e}', 'closed')`}:d==='media_player'?{on:'an',off:'aus',test:`not is_state('${e}', 'off')`}:/door|window|opening|garage/.test(c)?{on:'offen',off:'geschlossen',test:t}:/motion|occupancy|presence/.test(c)?{on:'belegt',off:'frei',test:t}:{on:'an',off:'aus',test:t}}
+const RANGE={light:[10,100,10,'Prozent'],climate:[16,25,1,'Grad'],cover:[0,100,10,'Prozent'],media_player:[10,60,5,'Prozent']};
+const cmdOf=(v,e,n,o)=>({name:`${n}: ${v.t}${v.opt?' '+o.say:''}`,sents:v.s(n,o),steps:v.a?[v.a(e,o)]:[],resp:v.r?v.r(e,n,o):''});
+/* cb fehlt: Befehl anlegen. cb vorhanden: nur die Sätze übergeben */
+function standard(cb){show2(el('h2',{},'Standardbefehl auswählen'),el('p',{},'Sätze, Aktion und Antwort entstehen automatisch.'),cb?null:btn('Alle Befehle für ein Gerät',allFor,'main'),el('div',{className:'pal std'},STD.map(v=>el('button',{type:'button',onclick:()=>stdDevice(v,cb)},ic(v.k),el('span',{},v.t,el('small',{},v.x))))),el('div',{className:'btns'},btn('Abbrechen',close2)))}
+const stdDevice=(v,cb)=>pick(e=>{v.screen?pick(m=>stdForm(v,e,cb,m),d=>d==='media_player','Auf welchem Bildschirm?'):stdForm(v,e,cb)},d=>v.d.includes(d),v.t+': Gerät auswählen');
+async function stdForm(v,e,cb,screen){
+  const d=e.split('.')[0],o={screen};let at={};if(v.opt||v.state){try{at=await api('attributes?entity='+e)}catch(x){toast(x.message)}}
+  const nm=el('input',{id:'sn',value:spoken(pretty(e))}),out=el('pre'),info=el('p',{className:'note',hidden:true}),extra=[];
+  if(v.num){const[a,b,c,u]=RANGE[d],I=(i,l,x)=>{const q=el('input',{id:i,type:'number',min:0,max:100,value:x});extra.push(field(l,q));return q};
+    const A=I('sa','Von',a),B=I('sb','Bis',b),C=I('sc','Schrittweite',c);o.u=u;o.get=()=>{const l=[];for(let n=Math.max(0,+A.value);n<=Math.min(100,+B.value);n+=Math.max(1,+C.value||1))l.push(num(n));o.z='('+l.join('|')+')';return l.length?'':'Bitte einen gültigen Bereich angeben.'}}
+  if(v.opt){const l=[...arr(d==='select'?at.options:at.source_list).map(x=>['source',x,x]),...arr(at.sound_mode_list).map(x=>['sound',x,'Klang: '+x])],
+      sel=l.length?el('select',{id:'so'},l.map((x,i)=>el('option',{value:i},x[2]))):el('input',{id:'so',placeholder:'genau wie in Home Assistant'}),say=el('input',{id:'ss'});
+    const syn=()=>{const x=l.length?l[+sel.value]:['source',sel.value.trim()];o.kind=x[0];o.v=x[1];say.value=spoken(x[1])};sel.addEventListener('input',syn);syn();
+    extra.push(field(l.length?'Worauf wechseln?':'Worauf wechseln? (Gerät ist aus oder nennt keine Liste)',sel),field('Das sprichst du als',say));o.get=()=>{o.say=clean(say.value);return o.v&&o.say?'':'Bitte ein Ziel angeben.'}}
+  if(v.state)Object.assign(o,stateWords(e,at));
+  const build=()=>{const n=clean(nm.value),bad=o.get?.()||(n?'':'Bitte einen Namen angeben.');return bad?{bad}:cmdOf(v,e,n,o)};
+  const draw=()=>{const c=build();info.hidden=!c.bad;info.textContent=c.bad||'';out.textContent=c.bad?'':c.sents.join('\n');if(!c.bad){const x=c.sents.flatMap(y=>expand(syn(y)).r).find(y=>index.has(norm(y)));if(x){info.hidden=false;info.textContent='Den Satz „'+x+'“ gibt es schon bei „'+nameOf(cmds()[index.get(norm(x))])+'“.'}}};
+  const go=again=>()=>{const c=build();if(c.bad)return draw();if(cb){close2();return cb(c)}close2();if(dlg.open)close();change(()=>makeCmd(c));toast('„'+c.name+'“ angelegt.');if(again)stdDevice(v)};
+  show2(el('h2',{},v.t+': '+pretty(e)),field('So nennst du das Gerät',nm),...extra,el('h3',{style:'margin-top:16px;font-size:16px'},'Diese Sätze werden erkannt'),out,info,el('div',{className:'btns'},btn(cb?'Einfügen':'Anlegen',go(false),'main'),cb?null:btn('Anlegen und weiteres Gerät',go(true)),btn('Zurück',()=>standard(cb))));
+  dlg2.oninput=draw;draw()}
+
+/* Alle passenden Standardbefehle für ein Gerät auf einmal */
+const allFor=()=>pick(allForm,d=>STD.some(v=>v.d.includes(d)),'Alle Befehle: Gerät auswählen');
+async function allForm(e){
+  const d=e.split('.')[0];if(d==='camera')return stdDevice2(e);
+  let at={};try{at=await api('attributes?entity='+e)}catch(x){toast(x.message)}
+  const nm=el('input',{id:'an',value:spoken(pretty(e))}),rows=[],sum=el('p',{role:'status'});
+  const add=(v,o,label,say,on)=>rows.push({v,o,say:say===undefined?null:el('input',{value:say,'aria-label':'Sprich „'+label+'“ als'}),label,g:v.opt?(o.kind==='sound'?'Klangmodi':d==='select'?'Auswahl':'Eingänge'):'Grundbefehle',box:el('input',{type:'checkbox',id:'all-'+rows.length,checked:on}),hint:el('small')});
+  for(const v of STD.filter(v=>v.d.includes(d)&&!v.screen)){
+    if(v.opt){for(const x of arr(d==='select'?at.options:at.source_list))add(v,{kind:'source',v:x},x,spoken(x),false);for(const x of arr(at.sound_mode_list))add(v,{kind:'sound',v:x},x,spoken(x),false)}
+    else if(v.num){const[a,b,c,u]=RANGE[d],l=[];for(let n=a;n<=b;n+=c)l.push(num(n));add(v,{z:'('+l.join('|')+')',u},v.t+` (${a} bis ${b})`,undefined,true)}
+    else add(v,v.state?stateWords(e,at):{},v.t,undefined,true)}
+  /* Sätze, die es schon gibt oder die doppelt entstünden, werden ausgelassen */
+  const calc=()=>{const n=clean(nm.value),used=new Set(index.keys()),out=[];for(const r of rows){r.hint.textContent='';if(r.say)r.o.say=clean(r.say.value);if(!n||(r.say&&!r.o.say)){if(r.box.checked)r.hint.textContent='Bitte einen Namen angeben';continue}
+      const c=cmdOf(r.v,e,n,r.o),l=c.sents.flatMap(x=>expand(syn(x)).r).map(norm),dup=l.some(x=>used.has(x));r.hint.textContent=dup?'Gibt es schon, wird ausgelassen':'„'+sample(c.sents[0])+'“';if(r.box.checked&&!dup){l.forEach(x=>used.add(x));out.push(c)}}
+    sum.textContent=out.length===1?'1 Befehl wird angelegt.':out.length+' Befehle werden angelegt.';return out};
+  const make=again=>()=>{const l=calc();if(!l.length)return toast('Es ist kein neuer Befehl ausgewählt.');close2();if(dlg.open)close();const f=cmds().length;change(()=>{l.forEach(makeCmd);cur=f});toast(l.length+(l.length===1?' Befehl':' Befehle')+' für '+pretty(e)+' angelegt.');if(again)allFor()};
+  const all=x=>()=>{rows.forEach(r=>r.box.checked=x);calc()};let g='';const list=[];
+  for(const r of rows){if(r.g!==g)list.push(el('h3',{},g=r.g));list.push(el('div',{className:'row'},el('label',{className:'pick'},r.box,el('span',{},r.label,r.hint)),r.say))}
+  show2(el('h2',{},'Alle Befehle: '+pretty(e)),field('So nennst du das Gerät',nm),el('div',{className:'btns'},btn('Alle auswählen',all(true)),btn('Keine',all(false))),el('div',{className:'found all'},list),sum,el('div',{className:'btns'},btn('Anlegen',make(false),'main'),btn('Anlegen und weiteres Gerät',make(true)),btn('Abbrechen',close2)));
+  dlg2.oninput=calc;calc()}
+const stdDevice2=e=>{const v=STD.find(v=>v.screen);pick(m=>stdForm(v,e,null,m),d=>d==='media_player','Auf welchem Bildschirm?')};
+
+const hitList=t=>norm(nameOf(t)).includes(norm($('lf').value));
+/* ---------- Anzeige ---------- */
+function render(){
+  check();const c=cmds();cur=Math.min(cur,Math.max(0,c.length-1));
+  $('lf').hidden=c.length<11&&!$('lf').value;
+  $('undo').disabled=!hist.length;$('save').disabled=blocked||(last===saved);$('save').querySelector('span').textContent=last===saved?'Gespeichert':'Speichern';
+  $('ents').replaceChildren(...entities().map(e=>el('option',{value:e},pretty(e))));
+  $('list').replaceChildren(...c.map((t,i)=>el('li',{hidden:!hitList(t)},el('button',{type:'button',className:isOff(t)?'off':'','aria-current':String(i===cur),onclick(){cur=i;openStep=null;render();if(innerWidth<861)$('flow').scrollIntoView()}},ic(mainIcon(t)),el('span',{},nameOf(t)+(isOff(t)?' (aus)':''),issues[i].length?el('small',{},issues[i].length===1?'1 Hinweis':issues[i].length+' Hinweise'):null)))));
+  const t=c[cur],f=$('flow');
+  if(!t){f.replaceChildren(el('div',{className:'tree'},el('h2',{},'Noch keine Befehle'),el('p',{},'Lege einen Befehl an, importiere eine vorhandene Datei oder starte mit einer Vorlage.'),el('div',{className:'btns'},btn('Standardbefehl auswählen',()=>standard(),'main'),btn('Alle Befehle für ein Gerät',allFor),btn('Szene aufnehmen',recordScene),btn('Bericht zusammenstellen',()=>reportForm()),btn('Bescheid geben',notifyMe),btn('Eigener Befehl',()=>$('add').onclick()),btn('Datei importieren',()=>$('open').onclick()),btn('Vorlage Lautstärke',volumeFor))));return test()}
+  const s=scr(t),cm=arr(t.command),ex=cm.map(x=>expand(syn(x)).r),tot=ex.reduce((a,b)=>a+b.length,0);
+  const nm=el('input',{id:'cname',value:nameOf(t),onchange(){const v=this.value.trim();if(v&&s)change(()=>s.alias=v)}});
+  const ta=el('textarea',{id:'csent',rows:Math.max(3,cm.length+1),value:cm.join('\n'),onchange(){change(()=>t.command=this.value.split('\n').map(x=>x.trim()).filter(Boolean))}});
+  ta.onchangeNow=()=>change(()=>t.command=ta.value.split('\n').map(x=>x.trim()).filter(Boolean));
+  const rp=el('input',{id:'cresp',value:respOf(t),placeholder:resps(hub(doc)).def,onchange(){change(()=>setResp(hub(doc),t.id,this.value))}});
+  const tree=el('div',{className:'tree'},
+    el('div',{className:'top'},field('Name des Befehls',nm),btn('Simulieren',()=>simulate(t),'main'),btn('Duplizieren',()=>change(()=>{const a=respOf(t),k=freeKey(key(t)+'_kopie');doc.script[k]={...load(dump(s||{sequence:[]})),alias:nameOf(t)+' Kopie'};c.splice(cur+1,0,{trigger:'conversation',id:'script.'+k,command:[]});cur++;if(a)setResp(hub(doc),'script.'+k,a)})),btn('Befehl löschen',()=>{const k=key(t);change(()=>{c.splice(cur,1);setResp(hub(doc),t.id,'');const rest=JSON.stringify([doc.automation,Object.entries(doc.script).filter(([q])=>q!==k)]);if(!c.some(x=>key(x)===k)&&!rest.includes('script.'+k+'"'))delete doc.script[k]});toast('Befehl gelöscht. Mit „Rückgängig“ holst du ihn zurück.')})),
+    el('div',{className:'node say'},el('div',{className:'ti'},ic('talk'),el('b',{},'Wenn du sagst')),el('div',{className:'chips'},cm.map(sample).filter(Boolean).map(x=>el('i',{},'„'+x+'“')),tot>ex.length?el('i',{},'+ '+(tot-ex.length)+' Varianten'):null),
+      el('details',{open:!cm.length||sentOpen,ontoggle(){sentOpen=this.open}},el('summary',{},'Sätze bearbeiten'),field('Ein Satz pro Zeile. [das] = kann fehlen, (an|ein) = eins davon',ta),el('div',{className:'btns'},mic(x=>change(()=>{t.command=[...arr(t.command),flex(x)]}),'Weiteren Satz einsprechen'),btn('Standardsatz einfügen',()=>standard(x=>change(()=>{t.command=[...arr(t.command),...x.sents]}))),numBtn(ta,()=>ta.onchangeNow()),btn('Sätze zusammenfassen',()=>sumUp(t)))),
+      field('Nabu antwortet (leer = Standardantwort)',rp),el('div',{className:'btns'},meta(t).bericht?btn('Bericht bearbeiten',()=>reportForm(t),'main'):null,btn('Messwert einfügen',()=>valueInto(rp,()=>change(()=>setResp(hub(doc),t.id,rp.value)))),btn('Standardantwort ändern',()=>$('settings').onclick())),flags(t),
+      issues[cur].map(x=>el('p',{className:'note'},x))),
+    s?steps(s.sequence):el('p',{className:'note'},'Zu diesem Befehl fehlt das Skript.'),el('div',{className:'end'},'Fertig'));
+  f.replaceChildren(tree);test()}
+function test(){const v=norm($('say').value),o=$('sayout');if(!v){o.textContent='Tippe einen Satz, um zu sehen, welcher Befehl startet.';return}
+  const n=find(v);o.textContent=n!==undefined?(meta(cmds()[n]).rueckfrage?'Fragt nach: ':'Startet: ')+nameOf(cmds()[n])+(secsIn(v)&&index.get(v)===undefined?' in '+secsIn(v)/60+' Minuten':''):builtin(v)||'Kein Befehl in dieser Datei passt.'}
+
+/* ---------- Knöpfe ---------- */
+$('say').addEventListener('input',test);$('lf').addEventListener('input',()=>document.querySelectorAll('#list li').forEach((x,i)=>x.hidden=!hitList(cmds()[i])));
+$('undo').onclick=()=>{if(!hist.length)return;last=hist.pop();doc=normalise(load(last));store.set('sb-draft',last);store.set('sb-base',rev);openStep=null;render()};
+$('add').onclick=()=>newCmd();
+function newCmd(pre=''){
+  const rs=el('input',{id:'newresp',placeholder:resps(hub(doc)).def}),list=[],n=el('input',{id:'newname',placeholder:'z. B. Filmabend'}),t=el('textarea',{id:'newsent',rows:3,placeholder:'z. B. Starte den Filmabend'}),fx=el('input',{type:'checkbox',id:'newflex',checked:true}),ol=el('ol',{className:'todo'});
+  let auto=true;n.addEventListener('input',()=>auto=false);
+  const guess=()=>{if(auto){const x=clean((t.value.split('\n')[0]||'').replace(/[\[\]()|]/g,' ')).replace(/^(bitte |schalte |schalt |mach |mache |starte |stelle )+/i,'').replace(/^(der|die|das|den|dem) /i,'');n.value=x&&x[0].toUpperCase()+x.slice(1)}};t.addEventListener('input',guess);
+  const rad=(v,l,c)=>el('label',{className:'pick'},el('input',{type:'radio',name:'mode',id:'mode-'+v,value:v,checked:c}),l);
+  const mode=el('fieldset',{hidden:true},el('legend',{},'Ablauf'),rad('seq','Nacheinander',true),rad('par','Gleichzeitig',false));
+  const draw=()=>{mode.hidden=list.length<2;ol.replaceChildren(...list.map((s,i)=>{const[a,b]=describe(s);return el('li',{},b+': '+a,el('button',{type:'button','aria-label':'Entfernen: '+a,onclick(){list.splice(i,1);draw()}},ic('del')))}))};
+  show(el('h2',{},'Neuer Befehl'),btn('Standardbefehl auswählen',()=>standard(),'main'),' ',btn('Alle Befehle für ein Gerät',allFor),' ',btn('Szene aufnehmen',recordScene),' ',btn('Bericht zusammenstellen',()=>reportForm()),' ',btn('Bescheid geben',notifyMe),el('p',{},'Oder einen eigenen Satz festlegen:'),field('Was sagst du? Ein Satz pro Zeile',t),el('div',{className:'btns'},mic(x=>{t.value=(t.value.trim()?t.value.trim()+'\n':'')+x;guess()},'Satz einsprechen'),numBtn(t,guess),btn('Sätze zusammenfassen',()=>{const a=t.value.split('\n').filter(x=>x.trim());if(!a.length)return toast('Gib zuerst Sätze ein.');guess();auto=false;const b=compress(a.map(fx.checked?flex:clean));t.value=b.join('\n');toast(a.length+(a.length===1?' Zeile':' Zeilen')+' zu '+b.length+' zusammengefasst.')})),el('p',{className:'nomic',hidden:!noDic},'Einsprechen geht in Chrome oder Edge am PC. In der Home-Assistant-App nimmst du das Mikrofon der Tastatur.'),
+   el('label',{className:'pick'},fx,'Artikel dürfen fehlen, „an“ und „ein“ gelten beide'),
+   el('fieldset',{},el('legend',{},'Was soll passieren?'),ol,btn('Gerät auswählen',()=>deviceStep(s=>{list.push(s);draw()}))),mode,field('Nabu antwortet (leer = Standardantwort)',rs),el('div',{className:'btns'},btn('Messwert einfügen',()=>valueInto(rs))),field('Name',n),
+   el('div',{className:'btns'},btn('Anlegen',()=>{const v=n.value.trim();if(!v){toast('Bitte einen Satz oder Namen eingeben.');return t.focus()}const par=$('mode-par').checked&&list.length>1;close();
+     change(()=>{const k=freeKey('sprache_'+slug(v));doc.script[k]={alias:v,mode:'restart',sequence:par?[{parallel:list.map(x=>({sequence:[x]}))}]:list};cmds().push({trigger:'conversation',id:'script.'+k,command:t.value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>fx.checked?flex(x):x)});if(rs.value.trim())setResp(hub(doc),'script.'+k,rs.value);cur=cmds().length-1;openStep=null})},'main'),btn('Abbrechen',close)));if(pre){t.value=pre;guess()}}
+dlg.addEventListener('close',()=>{if(sink){sink=null;dic?.stop().catch(()=>{})}});
+$('open').onclick=()=>{
+  const t=el('textarea',{id:'imp',className:'code',rows:8,placeholder:'Oder YAML hier einfügen'}),err=el('p',{className:'note',hidden:true}),f=el('input',{id:'impfile',type:'file',accept:'.yaml,.yml,.txt',async onchange(){if(this.files[0])t.value=await this.files[0].text()}});
+  const go=m=>()=>{let r,v;try{v=load(t.value)}catch{}if(v?.vorlage&&Array.isArray(v.befehle)){close();return importTpl(v)}try{r=readFile(t.value)}catch(e){err.textContent='Nicht lesbar: '+e.message.split('\n')[0];err.hidden=false;return}
+    close();let msg;change(()=>{if(m){const x=merge(r.d);msg=x.n+(x.n===1?' Befehl':' Befehle')+' dazugeladen'+(x.dup?', '+x.dup+' vorhandene Skripte unverändert gelassen':'')}else{doc=r.d;cur=0;msg=cmds().length+' Befehle geladen'}openStep=null});
+    toast(msg+(r.skip.length?'. Nicht übernommen: '+r.skip.join(', '):'.'))};
+  show(el('h2',{},'Importieren'),el('p',{},'Paketdatei, Vorlage, automations.yaml oder eine einzelne Automation mit Satz-Auslöser.'),field('Datei',f),field('Inhalt',t),err,el('div',{className:'btns'},btn('Dazuladen',go(true),'main'),btn('Alles ersetzen',go(false)),btn('Abbrechen',close)))};
+function exportText(){const clean=load(dump(doc)),w=x=>{if(x&&typeof x==='object'&&!(x instanceof Tag)){if(x.if&&Array.isArray(x.else)&&!x.else.length)delete x.else;Object.values(x).forEach(w);for(const[k,v]of Object.entries(x))if(Array.isArray(v))x[k]=v.filter(y=>{if(!Array.isArray(y?.parallel))return true;y.parallel=y.parallel.filter(l=>!Array.isArray(l?.sequence)||l.sequence.length);return y.parallel.length})}};w(clean);{const h=hub(clean),m=synOf(h);h.triggers.forEach(t=>{if(isTalk(t))t.command=arr(t.command).map(c=>{const x=syn(c,m);return meta(t).zeit?withTime(x):x})})}return HEAD+dump(pack(clean))}
+let dl=null;
+$('export').onclick=()=>{
+  const y=exportText(),n=issues.filter(x=>x.length).length;
+  const file=async()=>{try{{const a=el('a',{href:URL.createObjectURL(new Blob([y])),download:'sprachbefehle.yaml'});a.click()}}catch{toast('Download nicht möglich. Nutze „Kopieren“.')}};
+  show(el('h2',{},'Exportieren'),n?el('p',{className:'note'},n+(n===1?' Befehl hat':' Befehle haben')+' noch Hinweise. Sieh sie dir links an.'):null,
+   el('p',{},'Eine Kopie zum Aufheben oder Weitergeben. Für Home Assistant genügt „Speichern“.'),el('pre',{},y),
+   el('div',{className:'btns'},btn('Herunterladen',file,'main'),btn('Als Vorlage teilen',shareForm),btn('Kopieren',async()=>{try{await navigator.clipboard.writeText(y);toast('Kopiert.')}catch{toast('Kopieren blockiert. Text im Feld markieren und kopieren.')}}),btn('Schließen',close)))};
+async function api(p,body){let r;try{r=await fetch('api/'+p,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})}catch{throw Error('Das Addon antwortet nicht. Läuft es noch?')}
+  const x=await r.json().catch(()=>null);if(!r.ok||x===null)throw Error(x?.error||'Fehler '+r.status);return x}
+async function loadDevices(){const l=await api('entities');names={};areas={};for(const k in live)delete live[k];for(const[e,n,a,z]of l){names[e]=n;if(a)areas[e]=a;live[e]=z}return l.length}
+$('devices').onclick=()=>loadDevices().then(n=>{render();toast(n+' Geräte und Messwerte geladen.')},e=>toast(e.message));
+/* Alle Sätze einer Datei, auch die erzeugten: Nur wenn sie sich ändern, muss Speech-to-Phrase neu lernen */
+const trainKey=x=>{const h=hub(load(x));return JSON.stringify(arr(h?.triggers??h?.trigger).filter(t=>t.enabled!==false).flatMap(t=>arr(t.command)).sort())};
+$('save').onclick=()=>{const n=issues.filter(x=>x.length).length;const go=async()=>{
+    const text=exportText(),snap=last,ck=trainKey(text),train=ck!==savedCmds;
+    show(el('h2',{},'Speichern'),el('p',{},'Home Assistant prüft die Konfiguration. Das kann einen Moment dauern.'),el('progress'));
+    try{const x=await api('save',{yaml:text,rev,hub:String(hub(doc).id||''),train});rev=x.rev;saved=snap;savedCmds=ck;store.set('sb-draft','');render();
+      const bad=x.steps.some(q=>!q[0]);show(el('h2',{},bad?'Gespeichert, mit Hinweisen':'Gespeichert'),el('ul',{className:'steps'},x.steps.map(([ok,t])=>el('li',{className:ok?'':'no'},t)),train?null:el('li',{},'Sätze unverändert, Speech-to-Phrase läuft weiter')),el('div',{className:'btns'},btn('Fertig',close,'main')))
+    }catch(e){show(el('h2',{},'Nicht gespeichert'),el('p',{className:'note'},e.message),el('div',{className:'btns'},btn('Schließen',close)))}};
+  n?show(el('h2',{},'Trotzdem speichern?'),el('p',{},n+(n===1?' Befehl hat':' Befehle haben')+' noch Hinweise.'),el('div',{className:'btns'},btn('Hinweise ansehen',()=>$('checkall').onclick(),'main'),btn('Trotzdem speichern',go),btn('Abbrechen',close))):go()};
+/* ---------- Schalter je Befehl ---------- */
+function flags(t){const b=(l,on,f,h)=>el('label',{className:'pick',title:h},el('input',{type:'checkbox',id:'fl-'+slug(l),checked:!!on,onchange(){const v=this.checked;change(()=>f(v))}}),l);
+  return el('div',{className:'flags'},b('Aktiv',!isOff(t),v=>{if(v)delete t.enabled;else t.enabled=false},'Ausgeschaltete Befehle bleiben erhalten, werden aber nicht erkannt'),b('Mit Zeitangabe',meta(t).zeit,v=>setMeta(t,'zeit',v),'z. B. … in dreißig Minuten aus'),b('Rückfrage',meta(t).rueckfrage,v=>{setMeta(t,'rueckfrage',v);if(!v)setMeta(t,'frage','')},'Nabu fragt nach und wartet 30 Sekunden auf Ja, bitte'),b('Zeitfenster',hasWindow(t),v=>setMeta(t,'zeitraum',{von:'08:00',bis:'20:00',...(meta(t).zeitraum||{}),an:v}),'Außerhalb der Zeit lehnt Nabu den Befehl ab'),
+   hasWindow(t)?el('div',{className:'with'},...['von','bis'].map(k=>field(k==='von'?'Erlaubt von':'bis',el('input',{type:'time',id:'zf-'+k,value:meta(t).zeitraum[k],onchange(){const v=this.value;if(v)change(()=>setMeta(t,'zeitraum',{...meta(t).zeitraum,[k]:v}))}})))):null,hasWindow(t)&&!windowOn(hub(doc))?el('p',{className:'note'},'Zeitfenster sind in den Einstellungen gerade für alle Befehle ausgeschaltet.'):null,
+   meta(t).zeit?el('p',{className:'tip'},'Versteht auch: „'+(expand(withTime(unTime(sample(arr(t.command)[0]||''))).replace(TIMES,'in dreißig Minuten')).r[0]||'')+'“. Mit „Lösche alle Zeitbefehle“ brichst du ab.'):null,
+   meta(t).rueckfrage?field('Rückfrage von Nabu',el('input',{id:'cfrage',value:askText(t),onchange(){change(()=>setMeta(t,'frage',this.value.replace(/[{}%]/g,'').trim()))}})):null)}
+
+/* ---------- Nutzung und Dashboard ---------- */
+const cardYaml=n=>'type: grid\ncolumns: 2\nsquare: false\ntitle: Sprachbefehle\ncards:\n'+Array.from({length:n},(_,i)=>{const e='button.sprachbefehl_top_'+(i+1);return `  - type: tile\n    entity: ${e}\n    hide_state: true\n    tap_action:\n      action: perform-action\n      perform_action: button.press\n      target:\n        entity_id: ${e}\n    visibility:\n      - condition: state\n        entity: ${e}\n        state_not: unavailable\n`}).join('');
+$('usage').onclick=async()=>{const h=hub(doc),n=topOf(h),sel=el('select',{id:'topn',onchange(){const v=+this.value;change(()=>{h.variables={...(h.variables||{})};if(v)h.variables.top=v;else delete h.variables.top;if(!Object.keys(h.variables).length)delete h.variables});$('usage').onclick()}},[[0,'Aus'],[5,'Top 5'],[10,'Top 10']].map(([v,l])=>el('option',{value:v,selected:v===n},l)));
+  let z=null;try{z=(await api('attributes?entity=sensor.sprachbefehle_nutzung')).zaehler||{}}catch{}
+  const rank=cmds().map(t=>[nameOf(t),z?.[t.id]||0]).sort((a,b)=>b[1]-a[1]),mx=rank[0]?.[1]||1;
+  show(el('h2',{},'Nutzung und Dashboard'),el('p',{},'Home Assistant zählt mit, welche Befehle du sprichst. Die häufigsten liegen als Knöpfe auf deinem Dashboard und sortieren sich selbst.'),field('Knöpfe fürs Dashboard',sel),
+   n?el('p',{},'So kommen sie aufs Dashboard: speichern, dann im Dashboard Bearbeiten > Karte hinzufügen > Manuell und diesen Text einfügen.'):null,n?el('pre',{},cardYaml(n)):null,n?btn('Karte kopieren',()=>copy(cardYaml(n)),'main'):null,
+   el('h3',{style:'margin-top:18px;font-size:18px'},'Häufigkeit'),z?el('ol',{className:'use'},rank.map(([a,c])=>el('li',{},el('span',{},a),el('div',{className:'bar'},el('i',{style:'width:'+c/mx*100+'%'})),el('b',{},c)))):el('p',{},n?'Noch keine Zählung. Sie beginnt nach dem Speichern, beim ersten Mal nach einem Neustart von Home Assistant.':'Die Zählung läuft, sobald du Top 5 oder Top 10 wählst und speicherst.'),
+   el('div',{className:'btns'},btn('Schließen',close)))};
+const copy=async x=>{try{await navigator.clipboard.writeText(x);toast('Kopiert.')}catch{const t=el('textarea',{value:x,style:'position:fixed;opacity:0'});(dlg.open?dlg:document.body).append(t);t.select();const ok=document.execCommand('copy');t.remove();toast(ok?'Kopiert.':'Kopieren blockiert. Text markieren und kopieren.')}};
+
+/* ---------- Protokoll ---------- */
+const sec=x=>x==null?'–':x.toFixed(1).replace('.',',')+' s';
+$('log').onclick=async()=>{let r;try{r=await api('log')}catch(e){return toast(e.message)}
+  let only=true;const out=el('div',{className:'found all'}),avg=k=>{const l=r.entries.map(x=>x[k]).filter(x=>x!=null);return l.length?l.reduce((a,b)=>a+b,0)/l.length:null};
+  const draw=()=>{const l=r.entries.filter(x=>!only||!x.ok);out.replaceChildren(...(l.length?l.map(x=>el('div',{className:'logrow'},el('div',{className:'ti'},el('b',{className:x.ok?'':'bad'},x.text?'„'+x.text+'“':'Kein Text erkannt'),el('small',{},new Date(x.time*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'medium'})+(x.total!=null?' · '+sec(x.total)+' nach Satzende':''))),x.ok?null:el('small',{},x.reason),x.audio?el('audio',{controls:true,preload:'none',src:'api/audio?id='+encodeURIComponent(x.id)}):null,
+     x.ok?null:el('div',{className:'btns'},btn('Neuer Befehl',()=>newCmd(x.text||'')),btn('Zu vorhandenem Befehl',()=>addTo(x.text||'')),btn('Synonym',()=>$('syns').onclick())))):[el('p',{style:'padding:0 12px'},only?'Bisher wurde alles verstanden.':'Noch keine Einträge.')]))};
+  const tick=el('label',{className:'pick'},el('input',{type:'checkbox',id:'logonly',checked:true,onchange(){only=this.checked;draw()}}),'Nur nicht verstandene');
+  draw();show(el('h2',{},'Protokoll'),r.problem?el('p',{className:'note'},r.problem):null,el('p',{},'Tempo im Schnitt: Spracherkennung '+sec(avg('stt'))+', Befehl '+sec(avg('intent'))+', Antwort '+sec(avg('tts'))+', gesamt '+sec(avg('total'))+' nach Satzende.'),tick,out,
+   r.recording?null:el('details',{},el('summary',{},'Aufnahmen anhören können'),el('p',{},'Speech-to-Phrase liefert bei unbekannten Sätzen keinen Text. Mit Aufnahmen kannst du sie nachhören. Trage das in die configuration.yaml ein und starte Home Assistant neu. Es nimmt alles auf, was nach dem Aktivierungswort gesagt wird, auch von Gästen.'),el('pre',{},'assist_pipeline:\n  debug_recording_dir: /share/assist_pipeline')),
+   el('div',{className:'btns'},btn('Schließen',close,'main'),btn('Protokoll leeren',async()=>{try{await api('log/clear',{});r.entries=[];draw();toast('Protokoll geleert.')}catch(e){toast(e.message)}})))};
+function addTo(text){const s=el('select',{id:'adc'},cmds().map((t,i)=>el('option',{value:i},nameOf(t)))),x=el('input',{id:'adx',value:text,placeholder:'Was wurde gesagt?'});
+  show(el('h2',{},'Satz hinzufügen'),field('Satz',x),field('Zu diesem Befehl',s),el('div',{className:'btns'},btn('Hinzufügen',()=>{const v=flex(x.value);if(!v)return x.focus();close();change(()=>{const t=cmds()[+s.value];t.command=[...arr(t.command),v];cur=+s.value;openStep=null});toast('Satz ergänzt. Speichern nicht vergessen.')},'main'),btn('Abbrechen',close)))}
+
+/* ---------- Geräte mehrfach auswählen ---------- */
+function pickMany(title,only,start,cb){
+  const sel=new Set(start),q=el('input',{id:'mq',placeholder:'Name oder Raum'}),out=el('div',{className:'found all'}),sum=el('p',{role:'status'});
+  const all=entities().filter(e=>only(e.split('.')[0])&&!cmds().some(t=>t.id===e)).map(e=>({e,n:pretty(e),a:areas[e]||''})).sort((a,b)=>(a.a||'~').localeCompare(b.a||'~','de')||a.n.localeCompare(b.n,'de'));
+  const draw=()=>{const w=q.value.toLowerCase().split(/\s+/).filter(Boolean),k=[];let g=null,n=0;for(const x of all){if(!w.every(z=>(x.n+' '+x.a+' '+x.e).toLowerCase().includes(z))||n++>=150)continue;const t=x.a||'Ohne Raum';if(t!==g)k.push(el('h3',{},g=t));k.push(el('div',{className:'row'},el('label',{className:'pick'},el('input',{type:'checkbox',checked:sel.has(x.e),onchange(){this.checked?sel.add(x.e):sel.delete(x.e);count()}}),el('span',{},x.n,el('small',{},DOM[x.e.split('.')[0]])))))}out.replaceChildren(...(k.length?k:[el('p',{style:'padding:0 12px'},'Nichts gefunden.')]));count()};
+  const count=()=>sum.textContent=sel.size?sel.size+' ausgewählt: '+[...sel].map(pretty).join(', '):'Noch nichts ausgewählt.';
+  q.addEventListener('input',draw);dlg2.oninput=null;show2(el('h2',{},title),q,out,sum,el('div',{className:'btns'},btn('Weiter',()=>{close2();cb([...sel])},'main'),btn('Abbrechen',close2)));draw()}
+
+/* ---------- Szene aufnehmen: aktuellen Zustand als Schritte festhalten ---------- */
+const SCENE=['light','switch','cover','climate','media_player','fan','input_boolean','select'];
+function sceneSteps(e,x){const d=e.split('.')[0],a=x.attributes||{},st=x.state,pc=v=>Math.round(v*100)/100;
+  if(['unavailable','unknown'].includes(st)&&d!=='media_player')return null;
+  if(d==='light'){if(st!=='on')return[S('light.turn_off',e)];const v={};if(a.brightness!=null)v.brightness_pct=Math.max(1,Math.round(a.brightness/2.55));if(a.color_mode==='color_temp'&&a.color_temp_kelvin)v.color_temp_kelvin=a.color_temp_kelvin;else if(['hs','rgb','xy','rgbw','rgbww'].includes(a.color_mode)&&a.rgb_color)v.rgb_color=a.rgb_color;return[S('light.turn_on',e,Object.keys(v).length?v:null)]}
+  if(d==='cover')return a.current_position!=null?[S('cover.set_cover_position',e,{position:a.current_position})]:[S(st==='closed'?'cover.close_cover':'cover.open_cover',e)];
+  if(d==='climate')return a.temperature!=null?[S('climate.set_temperature',e,{temperature:a.temperature})]:null;
+  if(d==='select')return[S('select.select_option',e,{option:st})];
+  if(d==='media_player'){if(st==='unavailable')return null;if(st==='off')return[S('media_player.turn_off',e)];const on="{{ states('"+e+"') not "+OFF+" }}",l=[{if:[{condition:'template',value_template:"{{ states('"+e+"') "+OFF+" }}"}],then:[S('media_player.turn_on',e),{wait_template:on,timeout:'00:00:20',continue_on_timeout:false},{delay:'00:00:05'}],else:[]}];
+    if(a.source&&arr(a.source_list).includes(a.source))l.push(S('media_player.select_source',e,{source:a.source}));if(a.volume_level!=null)l.push(S('media_player.volume_set',e,{volume_level:pc(a.volume_level)}));return l}
+  return[S('homeassistant.turn_'+(st==='on'?'on':'off'),e)]}
+const recordScene=()=>pickMany('Szene aufnehmen: Geräte',d=>SCENE.includes(d),[],async l=>{
+  if(!l.length)return toast('Wähle mindestens ein Gerät.');let st;try{st=await api('snapshot',{entities:l})}catch(e){return toast(e.message)}
+  const lanes=[],miss=[];for(const e of l){const s=st[e]&&sceneSteps(e,st[e]);s?lanes.push(s):miss.push(pretty(e))}
+  if(!lanes.length)return toast('Keines dieser Geräte ist gerade erreichbar.');
+  const n=el('input',{id:'scn',placeholder:'z. B. Filmabend'});
+  show2(el('h2',{},'Szene aufnehmen'),el('p',{},'So stehen deine Geräte gerade. Genau das stellt der Befehl später wieder her.'),el('ul',{className:'steps'},lanes.map(s=>{const x=s.filter(y=>kind(y)==='act'),[,g]=describe(x[0]||s[0].then[0]);return el('li',{},(x.length?g:pretty(ent(s[0].then[0])[0]))+': '+(x.length?x.map(y=>describe(y)[0]).join(', '):'Einschalten'))})),miss.length?el('p',{className:'note'},'Nicht erreichbar, wird ausgelassen: '+miss.join(', ')):null,field('Name der Szene',n),
+   el('div',{className:'btns'},btn('Anlegen',()=>{const v=clean(n.value);if(!v)return n.focus();close2();if(dlg.open)close();change(()=>makeCmd({name:v,sents:[`(Starte|Start|Aktiviere|Mach) ${ART} ${v}`,v],steps:lanes.length>1?[{parallel:lanes.map(sequence=>({sequence}))}]:lanes[0],resp:v+' wird eingestellt.'}));toast('„'+v+'“ angelegt.')},'main'),btn('Neu aufnehmen',()=>{close2();recordScene()}),btn('Abbrechen',close2)));n.focus()});
+
+/* ---------- Musik leiser, während Nabu zuhört ---------- */
+const duckOf=h=>{const v=h?.variables?.leiser;return v&&typeof v==='object'?v:null};
+function setVar(k,v){const h=hub(doc);h.variables={...(h.variables||{})};if(v)h.variables[k]=v;else delete h.variables[k];if(!Object.keys(h.variables).length)delete h.variables}
+$('duck').onclick=()=>{const c=duckOf(hub(doc))||{satellit:entities().filter(e=>e.startsWith('assist_satellite.')),geraete:[],auf:15},f=x=>x.length?x.map(e=>pretty(e)+' ('+(areas[e]||'ohne Raum')+')').join(', '):'noch nichts ausgewählt',w=el('p',{className:'note'});
+  let sat=arr(c.satellit),dev=arr(c.geraete);const lv=el('input',{id:'dkv',type:'number',min:0,max:60,value:c.auf??15}),a=el('p'),b=el('p'),draw=()=>{a.textContent='Satellit: '+f(sat);b.textContent='Wird leiser: '+f(dev);const o=[...sat,...dev].filter(e=>!areas[e]),q=dev.filter(e=>areas[e]&&sat.length&&!sat.some(z=>areas[z]===areas[e]));w.textContent=[o.length?'Ohne Raum passiert nichts. Ordne in Home Assistant einen Bereich zu: '+o.map(pretty).join(', ')+'.':'',q.length?'In diesem Raum steht gerade kein Satellit: '+q.map(pretty).join(', ')+'.':''].join(' ').trim();w.hidden=!w.textContent};draw();
+  show(el('h2',{},'Leiser beim Zuhören'),el('p',{},'Sobald Nabu zuhört, wird die Musik in seinem Raum leiser. Danach kommt die alte Lautstärke zurück. Wähle ruhig Geräte aus allen Räumen: Es reagieren nur die, die im selben Bereich stehen wie der Satellit. Stellst du ihn um, ändere nur seinen Bereich in Home Assistant.'),a,btn('Satellit auswählen',()=>pickMany('Satellit auswählen',d=>d==='assist_satellite',sat,x=>{sat=x;draw()})),b,btn('Geräte auswählen',()=>pickMany('Was soll leiser werden?',d=>d==='media_player',dev,x=>{dev=x;draw()})),w,field('Beim Zuhören höchstens (Prozent)',lv),
+   el('div',{className:'btns'},btn('Übernehmen',()=>{if(!sat.length||!dev.length)return toast('Wähle Satellit und Gerät aus.');close();change(()=>setVar('leiser',{satellit:sat,geraete:dev,auf:Math.min(60,Math.max(0,+lv.value||0))}));toast('Übernommen. Speichern nicht vergessen.')},'main'),duckOf(hub(doc))?btn('Ausschalten',()=>{close();change(()=>setVar('leiser',null))}):null,btn('Abbrechen',close)))};
+
+/* ---------- Bericht zusammenstellen ---------- */
+function reportForm(t){
+  const c={gruss:true,datum:true,wetter:entities().find(e=>e.startsWith('weather.'))||'',kalender:[],fenster:true,fensterliste:[],werte:{},text:'',...(t?structuredClone(meta(t).bericht):{})};
+  const box=(id,l,on,f)=>el('label',{className:'pick'},el('input',{type:'checkbox',id,checked:!!on,onchange(){f(this.checked);draw()}}),l),W=entities().filter(e=>e.startsWith('weather.')),
+    ws=el('select',{id:'rw',onchange(){c.wetter=this.value;draw()}},[['','Kein Wetter'],...W.map(e=>[e,pretty(e)])].map(([v,l])=>el('option',{value:v,selected:v===c.wetter},l))),
+    kl=el('p'),fl=el('p'),vb=el('div'),tx=el('input',{id:'rt',value:c.text,placeholder:'z. B. Hab einen schönen Tag.',oninput(){c.text=this.value.replace(/[{}%]/g,'')}}),pv=el('div',{className:'answer live',hidden:true}),nm=el('input',{id:'rn',value:t?nameOf(t):'Guten Morgen'}),sn=el('textarea',{id:'rs',rows:2,value:'Guten Morgen\nWas gibt es Neues'});
+  const draw=()=>{kl.textContent='Termine: '+(c.kalender.map(pretty).join(', ')||'keine');fl.textContent=c.fensterliste.length?'Geprüft werden: '+c.fensterliste.map(pretty).join(', '):'Geprüft werden alle Fenster- und Türkontakte.';fl.hidden=!c.fenster;pv.hidden=true;
+    vb.replaceChildren(...Object.entries(c.werte).map(([e,l])=>el('div',{className:'row'},el('span',{style:'flex:1 1 160px'},pretty(e)),el('input',{value:l,'aria-label':'So wird '+pretty(e)+' angesagt',oninput(){c.werte[e]=clean(this.value)||pretty(e)}}))))};
+  draw();show(el('h2',{},t?'Bericht bearbeiten':'Bericht zusammenstellen'),el('p',{},'Nabu fasst alles in einer Antwort zusammen. Was gerade nichts hergibt, lässt er weg.'),
+   box('rg','Begrüßung je nach Tageszeit',c.gruss,v=>c.gruss=v),box('rd','Datum',c.datum,v=>c.datum=v),field('Wetter und Vorhersage',ws),
+   el('h3',{style:'margin-top:16px;font-size:16px'},'Termine und Müll'),kl,btn('Kalender auswählen',()=>pickMany('Kalender auswählen',d=>d==='calendar',c.kalender,l=>{c.kalender=l;draw()})),
+   el('h3',{style:'margin-top:16px;font-size:16px'},'Fenster'),box('rf','Offene Fenster nennen',c.fenster,v=>c.fenster=v),fl,btn('Nur bestimmte',()=>pickMany('Fenster auswählen',d=>d==='binary_sensor',c.fensterliste,l=>{c.fensterliste=l;draw()})),
+   el('h3',{style:'margin-top:16px;font-size:16px'},'Messwerte'),vb,btn('Messwerte auswählen',()=>pickMany('Messwerte auswählen',d=>['sensor','number','input_number'].includes(d),Object.keys(c.werte),l=>{c.werte=Object.fromEntries(l.map(e=>[e,c.werte[e]||clean(pretty(e))]));draw()})),
+   field('Schlusssatz',tx),t?null:field('Name',nm),t?null:field('Sätze, einer pro Zeile',sn),pv,
+   el('div',{className:'btns'},btn(t?'Übernehmen':'Anlegen',()=>{const x=reportTpl(c);if(!x)return toast('Wähle mindestens einen Teil aus.');const v=nm.value.trim()||'Bericht';close();change(()=>{if(!t)makeCmd({name:v,sents:sn.value.split('\n').map(clean).filter(Boolean),steps:[],resp:x});const q=t||cmds()[cur];setMeta(q,'bericht',c);setResp(hub(doc),q.id,x)})},'main'),
+    btn('Vorschau',async()=>{try{const r=await api('report',{template:reportTpl(c),weather:c.wetter});pv.textContent='„'+(r.text||'Gerade gibt es nichts zu berichten.')+'“';pv.hidden=false;pv.scrollIntoView({block:'nearest'})}catch(e){toast(e.message)}}),btn('Abbrechen',close)))}
+
+/* ---------- Einstellungen ---------- */
+$('settings').onclick=()=>{const h=hub(doc),i=el('input',{id:'defr',value:resps(h).def}),u=el('input',{type:'checkbox',id:'undoon',checked:undoOn(h)}),fo=el('input',{type:'checkbox',id:'folon',checked:followOn(h)}),wi=el('input',{type:'checkbox',id:'winon',checked:windowOn(h)}),nw=h.triggers.filter(hasWindow).length;
+  show(el('h2',{},'Einstellungen'),field('Standardantwort von Nabu',i),el('label',{className:'pick'},u,'„Mach das rückgängig“ erlauben'),el('p',{className:'tip'},'Stellt den Zustand vor dem letzten Befehl wieder her. Einzelne Tasten und App-Routinen, etwa am Saugroboter, lassen sich nicht zurücknehmen.'),el('label',{className:'pick'},fo,'Anschlussbefehle erlauben'),el('p',{className:'tip'},'Bis zwei Minuten nach einem Befehl genügt „Okay Nabu, heller“, „mach sie aus“ oder „auf dreißig“. Gemeint ist das zuletzt geschaltete Gerät.'),el('label',{className:'pick'},wi,'Zeitfenster beachten'),el('p',{className:'tip'},(nw===1?'1 Befehl hat':nw+' Befehle haben')+' ein Zeitfenster. Ohne Häkchen gelten alle Befehle rund um die Uhr, die Zeiten bleiben gespeichert.'),
+   el('p',{style:'margin-top:16px'},'Musik leiser, während Nabu zuhört: '+(duckOf(h)?'an':'aus')),btn('Leiser beim Zuhören einstellen',()=>$('duck').onclick()),el('p',{style:'margin-top:16px'},'Wecker und Erinnerungen: '+(remOf(h)?'an':'aus')),btn('Wecker und Erinnerungen einstellen',remindForm),
+   el('div',{className:'btns'},btn('Übernehmen',()=>{const v=i.value.trim()||'Okay.';close();change(()=>{const h=hub(doc),m=resps(h).map;respAct(h).set_conversation_response=v;for(const[k,x]of Object.entries(m))setResp(h,k,x);h.variables={...(h.variables||{})};if(u.checked)delete h.variables.rueckgaengig;else h.variables.rueckgaengig=false;if(fo.checked)delete h.variables.anschluss;else h.variables.anschluss=false;if(wi.checked)delete h.variables.zeitfenster;else h.variables.zeitfenster=false;if(!Object.keys(h.variables).length)delete h.variables})},'main'),btn('Abbrechen',close)))};
+
+/* ---------- Bescheid geben, wenn etwas eintritt ---------- */
+const satList=()=>entities().filter(e=>e.startsWith('assist_satellite.'));
+const satSelect=(id,v)=>el('select',{id},[...new Set([v,...satList()].filter(Boolean))].map(e=>el('option',{value:e,selected:e===v},pretty(e))));
+const notifyMe=()=>pick(e=>{const d=e.split('.')[0],isNum=d==='sensor'&&!isNaN(parseFloat(live[e])),W={on:'an / offen / erkannt',off:'aus / geschlossen'},
+   n=el('input',{id:'nn',value:'',placeholder:'z. B. die Waschmaschine'}),p=el('input',{id:'np',value:'',placeholder:'z. B. fertig ist'}),op=el('select',{id:'no'},(isNum?[['lt','fällt unter'],['gt','steigt über']]:[['is','ist'],['not','ist nicht mehr']]).map(([v,l])=>el('option',{value:v},l))),
+   val=el('input',{id:'nv',value:isNum?'':d==='binary_sensor'||d==='switch'?'off':live[e]||'',list:'nstates'}),mi=el('input',{id:'nm',type:'number',min:0,max:120,value:isNum?2:0}),sat=satSelect('ns',satList()[0]),pv=el('pre');
+  const build=()=>{const N=clean(n.value),P=clean(p.value),v=val.value.trim().replace(/['{}%\\]/g,'');if(!N||!P||!v||!sat.value||(isNum&&isNaN(+v.replace(',','.'))))return null;const w=P.split(' '),verb=w.pop(),satz=(N[0].toUpperCase()+N.slice(1)+' '+[verb,...w].join(' ')).replace(/'/g,''),x=+v.replace(',','.'),
+     c=isNum?(op.value==='lt'?`states('${e}') | float(999999) < ${x}`:`states('${e}') | float(-999999) > ${x}`):(op.value==='is'?`is_state('${e}', '${v}')`:`has_value('${e}') and not is_state('${e}', '${v}')`);
+     return{name:'Bescheid: '+N+' '+P,sents:[`(Sag|Sage) [mir] Bescheid (wenn|sobald) ${N} ${P}`,`(Informiere|Benachrichtige) mich (wenn|sobald) ${N} ${P}`],resp:`{{ 'Schon erledigt. ${satz}.' if ${c} else 'Okay, ich sage Bescheid.' }}`,
+      steps:[{alias:'Nur weiter, wenn es noch nicht so ist',condition:'template',value_template:`{{ not (${c}) }}`},{alias:`Warten, bis ${N} ${P} (höchstens 12 Stunden)`,wait_for_trigger:[{trigger:'template',value_template:`{{ ${c} }}`,...(+mi.value?{for:hms(+mi.value*60)}:{})}],timeout:'12:00:00',continue_on_timeout:false},{action:'assist_satellite.announce',target:{entity_id:ASKED(sat.value)},data:{message:satz+'.'}}]}};
+  const draw=()=>{const c=build();pv.textContent=c?'„Sag Bescheid, wenn '+clean(n.value)+' '+clean(p.value)+'“\nNabu später: „'+c.steps[2].data.message+'“':'Fülle die Felder aus, dann siehst du hier das Ergebnis.'};
+  show2(el('h2',{},'Bescheid geben: '+pretty(e)),el('p',{},'Gerade: '+(live[e]??'unbekannt')),el('div',{className:'with'},field('Wer oder was?',n),field('… wenn es',p)),el('div',{className:'with'},field('Eingetreten, wenn der Wert',op),field(isNum?'Grenze':'Zustand (on, off …)',val),field('mindestens so viele Minuten',mi)),el('datalist',{id:'nstates'},[...new Set(['on','off','open','closed','idle','docked','playing',live[e]].filter(Boolean))].map(v=>el('option',{value:v},W[v]||v))),
+   satList().length?field('Ansage über (falls unklar ist, wer gefragt hat)',sat):el('p',{className:'note'},'In Home Assistant ist kein Sprach-Satellit vorhanden.'),pv,el('div',{className:'btns'},btn('Anlegen',()=>{const c=build();if(!c)return toast('Bitte alle Felder ausfüllen.');close2();if(dlg.open)close();change(()=>makeCmd(c));toast('„'+c.name+'“ angelegt.')},'main'),btn('Anderes Gerät',()=>notifyMe()),btn('Abbrechen',close2)));
+  dlg2.oninput=draw;draw()},d=>['sensor','binary_sensor','switch','light','cover','media_player','vacuum','input_boolean','climate'].includes(d),'Worauf soll Nabu achten?');
+
+/* ---------- Wecker und Erinnerungen einstellen ---------- */
+async function remindForm(){const c=hub(doc).variables?.erinnerung||{},on=el('input',{type:'checkbox',id:'eran',checked:c.an??true}),sat=satSelect('ersat',c.satellit||satList()[0]),th=el('textarea',{id:'erth',rows:5,value:arr(c.themen??['die Pizza','die Wäsche','den Müll']).join('\n')});
+  let l=[];try{l=(await api('attributes?entity='+REM)).liste||[]}catch{}
+  show(el('h2',{},'Wecker und Erinnerungen'),el('label',{className:'pick'},on,'Eingeschaltet'),el('p',{className:'tip'},'„Erinnere mich in zwanzig Minuten an die Pizza“, „Wecke mich um halb sieben“, „Welche Erinnerungen habe ich“, „Lösche alle Wecker“.'),
+   satList().length?field('Ansage über (falls unklar ist, wer gefragt hat)',sat):el('p',{className:'note'},'In Home Assistant ist kein Sprach-Satellit vorhanden.'),field('Woran kann Nabu dich erinnern? Eins pro Zeile, mit Artikel',th),el('p',{className:'tip'},'Nabu versteht nur diese Wörter, freies Diktat geht mit Speech-to-Phrase nicht. Der Wecker klingelt bis zu zehnmal, „Wecker aus“ beendet ihn. Verlass dich für wichtige Termine nicht allein darauf.'),
+   el('h3',{style:'margin-top:16px;font-size:16px'},'Gerade gestellt'),el('ul',{className:'steps'},l.length?[...l].sort((a,b)=>a.zeit-b.zeit).map(x=>el('li',{},new Date(x.zeit*1000).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})+' Uhr: '+(x.art==='wecker'?'Wecker':x.thema||'Erinnerung'))):[el('li',{},'Nichts')]),
+   el('div',{className:'btns'},btn('Übernehmen',()=>{const t=th.value.split('\n').map(clean).filter((x,i,a)=>x&&a.indexOf(x)===i);if(on.checked&&!sat.value)return toast('Ohne Satellit geht es nicht.');close();change(()=>setVar('erinnerung',{an:on.checked,satellit:sat.value,themen:t}));toast('Übernommen. Speichern nicht vergessen.')},'main'),btn('Abbrechen',close)))}
+
+/* ---------- Vorlagen teilen: Geräte werden durch Platzhalter ersetzt ---------- */
+const allEnts=x=>{const o=new Set(),w=v=>{if(Array.isArray(v))return v.forEach(w);if(!v||typeof v!=='object')return;ent(v).forEach(e=>/^[a-z_]+\.[a-z0-9_]+$/.test(e)&&o.add(e));Object.values(v).forEach(w)};w(x);refs(x).forEach(e=>o.add(e));return o};
+function toTemplate(list,labels={}){const sk={},grab=q=>{const s=doc.script[q];if(!s||sk[q])return;sk[q]=s;deepRefs(s.sequence).forEach(grab)};list.forEach(t=>grab(key(t)));
+  const own=new Set(Object.keys(sk).map(q=>'script.'+q)),raw={vorlage:1,befehle:list.map(t=>({name:nameOf(t),skript:key(t),saetze:arr(t.command),...(respOf(t)?{antwort:respOf(t)}:{}),...(t.variables?{einstellungen:t.variables}:{})})),skripte:sk},map={},cnt={},geraete={};
+  [...allEnts(raw)].filter(e=>!own.has(e)).forEach(e=>{const d=e.split('.')[0];cnt[d]=(cnt[d]||0)+1;const id=d+'.vorlage_'+cnt[d];map[e]=id;geraete[id]=labels[id]||(DOM[d]||d)+' '+cnt[d]});
+  const ks=Object.keys(map).sort((a,b)=>b.length-a.length);let y=JSON.stringify(raw);for(const k of ks)y=y.replace(new RegExp('(?<![a-z0-9_.])'+k.replace('.','\\.')+'(?![a-z0-9_])','g'),map[k]);
+  return{x:{...JSON.parse(y),geraete},map}}
+function shareForm(){const sel=new Set([cmds()[cur]].filter(Boolean)),labels={},out=el('pre',{style:'max-height:26vh'}),lb=el('div'),row=t=>el('div',{className:'row'},el('label',{className:'pick'},el('input',{type:'checkbox',checked:sel.has(t),onchange(){this.checked?sel.add(t):sel.delete(t);draw(true)}}),nameOf(t)));let y='';
+  const draw=full=>{const r=toTemplate([...sel],labels);y='# Vorlage aus dem Sprachwerk. Im Editor unter „Importieren“ öffnen.\n'+dump(r.x);out.textContent=sel.size?y:'Wähle mindestens einen Befehl.';
+    if(full)lb.replaceChildren(...Object.entries(r.map).map(([e,id])=>el('div',{className:'row'},el('span',{style:'flex:1 1 160px'},pretty(e)),el('input',{value:r.x.geraete[id],'aria-label':'Beschreibung für '+pretty(e),oninput(){labels[id]=this.value.trim();draw(false)}}))))};
+  show(el('h2',{},'Als Vorlage teilen'),el('p',{},'Deine Gerätenamen werden durch Platzhalter ersetzt. Namen, Sätze und Antworten bleiben stehen: Sieh unten nach, ob dort noch etwas Privates steht.'),el('div',{className:'found all',style:'max-height:26vh'},cmds().map(row)),el('h3',{style:'margin-top:16px;font-size:16px'},'So heißen die Geräte in der Vorlage'),lb,out,
+   el('div',{className:'btns'},btn('Herunterladen',()=>{if(!sel.size)return;const a=el('a',{href:URL.createObjectURL(new Blob([y])),download:'vorlage-sprachbefehle.yaml'});a.click()},'main'),btn('Kopieren',()=>copy(y)),btn('Schließen',close)));draw(true)}
+function importTpl(v){const G=v.geraete&&typeof v.geraete==='object'?v.geraete:{},chosen={},sk=v.skripte&&typeof v.skripte==='object'?v.skripte:{},box=el('div'),acts=new Set(),w=x=>{if(Array.isArray(x))x.forEach(w);else if(x&&typeof x==='object'){const a=svc(x);if(typeof a==='string')acts.add(a);Object.values(x).forEach(w)}};w(sk);
+  const odd=[...acts].filter(a=>!(a in ACT)&&!/^script\./.test(a));
+  const draw=()=>box.replaceChildren(...Object.entries(G).map(([id,l])=>el('div',{className:'row'},el('span',{style:'flex:1 1 160px'},String(l),el('small',{style:'display:block;color:var(--soft)'},chosen[id]?pretty(chosen[id]):'noch nicht gewählt')),btn('Gerät auswählen',()=>pick(e=>{chosen[id]=e;close2();draw()},d=>d===id.split('.')[0],String(l)))))); draw();
+  show(el('h2',{},'Vorlage übernehmen'),el('p',{},arr(v.befehle).map(b=>String(b.name)).join(', ')),Object.keys(G).length?el('p',{},'Ordne deine Geräte zu:'):null,box,odd.length?el('p',{className:'note'},'Diese Vorlage nutzt ungewöhnliche Aktionen: '+odd.join(', ')+'. Übernimm sie nur, wenn du der Quelle vertraust.'):null,
+   el('div',{className:'btns'},btn('Übernehmen',()=>{const miss=Object.keys(G).filter(id=>!chosen[id]);if(miss.length)return toast('Es fehlt noch: '+miss.map(id=>G[id]).join(', '));
+     let y=JSON.stringify({befehle:arr(v.befehle),skripte:sk});for(const id of Object.keys(G).sort((a,b)=>b.length-a.length))y=y.replace(new RegExp('(?<![a-z0-9_.])'+id.replace('.','\\.')+'(?![a-z0-9_])','g'),chosen[id]);
+     const names_={};for(const k of Object.keys(sk)){let n=k,i=2;while(n in doc.script||Object.values(names_).includes(n))n=k+'_'+i++;names_[k]=n}for(const k of Object.keys(names_).sort((a,b)=>b.length-a.length))if(names_[k]!==k)y=y.replace(new RegExp('script\\.'+k+'(?![a-z0-9_])','g'),'script.'+names_[k]);
+     const x=JSON.parse(y);close();change(()=>{for(const[k,s]of Object.entries(x.skripte))doc.script[names_[k]]={...s,sequence:arr(s?.sequence)};for(const b of x.befehle){const k=names_[b.skript];if(!k)continue;const t={trigger:'conversation',id:'script.'+k,command:arr(b.saetze).map(String)};if(b.einstellungen&&typeof b.einstellungen==='object')t.variables=b.einstellungen;cmds().push(t);if(b.antwort)setResp(hub(doc),t.id,String(b.antwort))}cur=cmds().length-1;openStep=null});const bad=issues.filter(q=>q.length).length;toast(x.befehle.length+(x.befehle.length===1?' Befehl':' Befehle')+' übernommen.'+(bad?' Sieh unter „Prüfen“ nach Hinweisen.':''))},'main'),btn('Abbrechen',close)))}
+
+$('syns').onclick=()=>{
+  const m=synOf(hub(doc)),box=el('div'),rows=[],word=x=>clean(String(x).replace(/[()[\]{}|]/g,' ')).replace(/'/g,'');
+  const count=r=>{const k=word(r.a.value);if(!k){r.h.textContent='';return}const re=synRe([k]),n=cmds().filter(t=>arr(t.command).some(c=>{re.lastIndex=0;return re.test(c)})).length;r.h.textContent=n===1?'Kommt in 1 Befehl vor':'Kommt in '+n+' Befehlen vor'};
+  const add=(k='',l=[])=>{const i=rows.length,r={a:el('input',{id:'sy-a'+i,value:k,placeholder:'z. B. Verstärker','aria-label':'Hauptwort'}),b:el('input',{id:'sy-b'+i,value:arr(l).join(', '),placeholder:'z. B. Anlage, Receiver','aria-label':'Synonyme, mit Komma getrennt'}),h:el('small')};
+    r.a.addEventListener('input',()=>count(r));r.row=el('div',{className:'syn'},r.a,r.b,el('button',{type:'button','aria-label':'Zeile löschen',onclick(){r.gone=true;r.row.remove()}},ic('del')),r.h);rows.push(r);box.append(r.row);count(r);return r};
+  Object.entries(m).forEach(([k,l])=>add(k,l));if(!rows.length)add();
+  show(el('h2',{},'Synonyme'),el('p',{},'Links steht das Wort aus deinen Sätzen, rechts, was du stattdessen sagen darfst. Es gilt sofort in allen Befehlen. Mehrere Wörter gehen auch, z. B. „im Wohnzimmer“ und „in der Stube“.'),box,el('div',{className:'btns'},btn('Weiteres Wort',()=>add().a.focus())),
+   el('div',{className:'btns'},btn('Übernehmen',()=>{const out={};for(const r of rows.filter(r=>!r.gone)){const k=word(r.a.value);if(!k)continue;const key=Object.keys(out).find(x=>x.toLowerCase()===k.toLowerCase())??k,l=[...(out[key]||[]),...r.b.value.split(',').map(word)].filter((x,i,a)=>x&&x.toLowerCase()!==key.toLowerCase()&&a.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i);if(l.length)out[key]=l}
+      close();change(()=>{const h=hub(doc);h.variables={...(h.variables||{})};if(Object.keys(out).length)h.variables.synonyme=out;else delete h.variables.synonyme;if(!Object.keys(h.variables).length)delete h.variables});
+      const n=issues.filter(x=>x.length).length;toast(n?'Übernommen. '+n+(n===1?' Befehl hat':' Befehle haben')+' jetzt Hinweise, sieh sie dir unter „Prüfen“ an.':'Synonyme übernommen.')},'main'),btn('Abbrechen',close)))};
+$('backups').onclick=async()=>{let l;try{l=await api('backups')}catch(e){return toast(e.message)}
+  const f=x=>{const[d,t]=x.split('_');return d.split('-').reverse().join('.')+', '+t.replace(/-/g,':')};
+  show(el('h2',{},'Sicherungen'),el('p',{},l.length?'Vor jedem Speichern wird der alte Stand aufgehoben, die letzten 30 bleiben. Ein geladener Stand gilt erst nach „Speichern“.':'Noch keine Sicherungen. Die erste entsteht, wenn du einen vorhandenen Stand überschreibst.'),el('div',{className:'found',hidden:!l.length},l.map(x=>el('button',{type:'button',async onclick(){try{const d=normalise(load((await api('backup?name='+x)).yaml));close();blocked=false;$('warn').hidden=true;cur=0;openStep=null;change(()=>doc=d);toast('Stand vom '+f(x)+' geladen. Noch nicht gespeichert.')}catch(e){toast(e.message)}}},f(x)))),el('div',{className:'btns'},btn('Schließen',close)))};
+$('acts').replaceChildren(...Object.entries(ACT).map(([k,v])=>el('option',{value:k},v)));
+
+/* Theme von Home Assistant übernehmen */
+function theme(){let c=null;try{if(parent!==window)c=getComputedStyle(parent.document.documentElement)}catch{}
+  const R=document.documentElement,g=v=>c?.getPropertyValue(v).trim();
+  if(g('--primary-background-color')&&g('--card-background-color')){for(const[a,b]of Object.entries({'--bg':'--primary-background-color','--card':'--card-background-color','--ink':'--primary-text-color','--soft':'--secondary-text-color','--mist':'--secondary-background-color','--green':'--primary-color','--on':'--text-primary-color','--bad':'--error-color','--bar':'--app-header-background-color','--bartxt':'--app-header-text-color'})){const v=g(b);if(v)R.style.setProperty(a,v)}
+    const p=el('i');p.style.color='var(--card)';document.body.append(p);const m=getComputedStyle(p).color.match(/[\d.]+/g)||[255,255,255];p.remove();R.classList.toggle('dark',(+m[0]*3+ +m[1]*6+ +m[2])/10<128)}
+  else R.classList.toggle('dark',matchMedia('(prefers-color-scheme:dark)').matches)}
+theme();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+try{if(parent!==window)new MutationObserver(theme).observe(parent.document.documentElement,{attributes:true,attributeFilter:['style']})}catch{}
+const warn=(...k)=>{$('warn').replaceChildren(...k);$('warn').hidden=false};
+(async()=>{let st;doc=emptyDoc();
+  try{st=await api('state')}catch(e){blocked=true;last=dump(doc);warn(e.message);return render()}
+  rev=st.rev;
+  if(st.yaml!==null){try{doc=normalise(load(st.yaml));savedCmds=trainKey(st.yaml);saved=savedCmds===trainKey(exportText())?dump(doc):null}catch(e){blocked=true;last=dump(doc);warn('sprachbefehle.yaml ist nicht lesbar und wird deshalb nicht überschrieben: '+e.message.split('\n')[0]+'. Repariere die Datei oder lade eine Sicherung.');return render()}}
+  last=dump(doc);const d=store.get('sb-draft');
+  if(d&&store.get('sb-base')===rev&&d!==last){try{doc=normalise(load(d));hist.push(last);last=dump(doc);toast('Nicht gespeicherte Änderungen wiederhergestellt.')}catch{}}
+  if(!st.packages)warn('Home Assistant bindet noch keine Paketdateien ein. Trage in der configuration.yaml unter ',el('code',{},'homeassistant:'),' die Zeile ',el('code',{},'packages: !include_dir_named packages'),' ein und starte Home Assistant neu.');
+  if(cmds().length&&!hasVol()&&!store.get('sb-novol')&&$('warn').hidden)warn('Es gibt noch keine Lautstärke-Befehle. ',btn('Gerät auswählen',()=>{volumeFor()},'main'),' ',btn('Nicht mehr fragen',()=>{$('warn').hidden=true;store.set('sb-novol','1')}));
+  render();try{await loadDevices();render()}catch(e){toast('Geräte nicht geladen. '+e.message)}
+})();
+}
+</script></body></html>
