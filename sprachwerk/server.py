@@ -39,7 +39,7 @@ LOCK = threading.Lock()
 TYPES = {".html": "text/html", ".js": "text/javascript"}
 DOMAINS = ["light", "switch", "cover", "climate", "media_player", "scene", "script", "vacuum", "select",
            "button", "fan", "remote", "input_boolean", "assist_satellite", "sensor", "binary_sensor",
-           "weather", "number", "input_number", "camera", "calendar"]
+           "weather", "number", "input_number", "camera", "calendar", "notify", "text", "input_text"]
 
 
 class Problem(Exception):
@@ -144,7 +144,7 @@ def save(body):
         raise Problem("Es kam kein Inhalt an.")
     with LOCK:
         old = read()
-        if body.get("rev") != rev(old):
+        if body.get("rev") != rev(old) and text != old:
             raise Problem("Die Datei wurde inzwischen an anderer Stelle geändert. Exportiere deinen Stand, "
                           "lade die Seite neu und importiere ihn wieder.", 409)
         steps = []
@@ -240,7 +240,104 @@ def report(body):
             data = ha("POST", "/services/weather/get_forecasts?return_response", {"entity_id": w, "type": "daily"})["service_response"]
         except (Problem, KeyError, TypeError):
             data = {}
-    return {"text": " ".join(str(template("{% set wetter = " + json.dumps(data) + " %}" + str(body.get("template", "")))).split())}
+    cal, ev = [c for c in body.get("calendars") or [] if re.fullmatch(r"calendar\.[a-z0-9_]+", str(c))][:20], {}
+    if cal:
+        day = str(template("{{ today_at('00:00').isoformat() }}"))
+        ev = ha("POST", "/services/calendar/get_events?return_response",
+                {"entity_id": cal, "start_date_time": day, "duration": {"days": 28}})["service_response"]
+    pre = "{% set satz = " + json.dumps(str(body.get("satz") or "")) + " %}{% set wetter = " + json.dumps(data) + " %}{% set termine = " + json.dumps(ev) + " %}"
+    return {"text": " ".join(str(template(pre + str(body.get("template", "")))).split())}
+
+
+def ws_ask(*kinds):
+    """Kurze Abfrage über die WebSocket-Schnittstelle, für Daten, die es sonst nicht gibt."""
+    out = []
+    with connect(WS, max_size=16_000_000, open_timeout=20) as ws:
+        ws.recv(timeout=20)
+        ws.send(json.dumps({"type": "auth", "access_token": TOKEN}))
+        if json.loads(ws.recv(timeout=20))["type"] != "auth_ok":
+            raise Problem("Anmeldung an Home Assistant fehlgeschlagen.", 502)
+        for n, kind in enumerate(kinds, 1):
+            ws.send(json.dumps({"id": n, "type": kind}))
+            while True:
+                m = json.loads(ws.recv(timeout=30))
+                if m.get("id") == n and m["type"] == "result":
+                    out.append(m.get("result") if m["success"] else None)
+                    break
+    return out
+
+
+def robot(entity):
+    """Alles, was zu einem Saugroboter gehört, auch von seiner Station. Dazu die Aktionen, die er kennt."""
+    if not re.fullmatch(r"vacuum\.[a-z0-9_]+", entity):
+        raise Problem("Ungültiger Gerätename.")
+    reg, dev = ws_ask("config/entity_registry/list", "config/device_registry/list")
+    me = next((e for e in reg or [] if e["entity_id"] == entity), None)
+    st = {s["entity_id"]: s for s in ha("GET", "/states")}
+    out = []
+    if me and me.get("device_id"):
+        ids = {me["device_id"]} | {d["id"] for d in dev or [] if d.get("via_device_id") == me["device_id"]}
+        uid = str(me.get("unique_id") or "")
+        for e in reg:
+            same = e.get("device_id") in ids or (
+                len(uid) > 5 and e.get("config_entry_id") == me.get("config_entry_id") and uid in str(e.get("unique_id")))
+            if not same or e["entity_id"] == entity:
+                continue
+            a = st.get(e["entity_id"], {}).get("attributes", {})
+            out.append({"id": e["entity_id"], "key": e.get("translation_key") or "", "off": bool(e.get("disabled_by")),
+                        "name": e.get("name") or e.get("original_name") or a.get("friendly_name") or e["entity_id"],
+                        "class": a.get("device_class") or e.get("original_device_class") or "", "options": a.get("options") or []})
+    a = st.get(entity, {}).get("attributes", {})
+    return {"platform": (me or {}).get("platform", ""), "features": a.get("supported_features", 0),
+            "fan": a.get("fan_speed_list") or [], "parts": out}
+
+
+def energy():
+    """Messwerte für Leistung, Energie und Ladestand, dazu die Solarquellen aus dem Energie-Dashboard."""
+    l = [[s["entity_id"], s["attributes"].get("friendly_name", s["entity_id"]), s["attributes"].get("unit_of_measurement", ""), s["state"]]
+         for s in ha("GET", "/states") if s["entity_id"].startswith("sensor.")
+         and s["attributes"].get("unit_of_measurement") in ("W", "kW", "Wh", "kWh", "%")]
+    try:
+        src = (ws_ask("energy/get_prefs")[0] or {}).get("energy_sources", [])
+    except Exception:  # noqa: BLE001 - nur eine Vorauswahl
+        src = []
+    return {"sensors": l, "solar": [x["stat_rate"] for x in src if x.get("type") == "solar" and x.get("stat_rate")]}
+
+
+def topics():
+    """MQTT-Ziele, die schon in Automationen und Skripten benutzt werden. Bleibt alles in Home Assistant."""
+    root, found = FILE.parent.parent, {}
+    files = [root / n for n in ("automations.yaml", "scripts.yaml", "configuration.yaml")] + sorted((root / "packages").rglob("*.yaml"))
+    for f in files:
+        if f == FILE or not f.is_file() or f.stat().st_size > 3_000_000:
+            continue
+        lines = f.read_text("utf-8", "replace").splitlines()
+        for i, line in enumerate(lines):
+            if "mqtt.publish" not in line:
+                continue
+            block, topic, payload = lines[max(0, i - 8):i + 16], "", ""
+            for j, x in enumerate(block):
+                m = re.match(r"^(\s*)(?:- )?(topic|payload):\s*(.*)$", x)
+                if not m or (j > 8 and (m[2] == "topic" and topic)):
+                    continue
+                v = m[3].strip()
+                if re.fullmatch(r"[|>][+-]?", v):
+                    more = []
+                    for y in block[j + 1:]:
+                        if y.strip() and len(y) - len(y.lstrip()) <= len(m[1]):
+                            break
+                        more.append(y.strip())
+                    v = " ".join(more).strip()
+                elif len(v) > 1 and v[0] == v[-1] and v[0] in "'\"":
+                    v = v[1:-1].replace("''", "'") if v[0] == "'" else v[1:-1].replace('\\"', '"')
+                if m[2] == "topic":
+                    topic = v
+                elif not payload:
+                    payload = v
+            if topic and "{{" not in topic and "#" not in topic and "+" not in topic:
+                if topic not in found or len(payload) > len(found[topic]):
+                    found[topic] = payload[:500]
+    return [[k, v] for k, v in sorted(found.items())]
 
 
 def rooms():
@@ -451,6 +548,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, one_backup(parse_qs(u.query).get("name", [""])[0]))
             elif p == "api/rooms":
                 self.reply(200, rooms())
+            elif p == "api/robot":
+                self.reply(200, robot(parse_qs(u.query).get("entity", [""])[0]))
+            elif p == "api/energy":
+                self.reply(200, energy())
+            elif p == "api/topics":
+                self.reply(200, topics())
             elif p == "api/log":
                 self.reply(200, {"entries": LOG.entries, "problem": LOG.problem, "recording": RECORDINGS.is_dir()})
             elif p == "api/audio":

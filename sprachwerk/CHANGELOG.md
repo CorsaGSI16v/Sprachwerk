@@ -1,3 +1,13 @@
+## 2.6.0
+- Befehlspakete: viele passende Befehle auf einmal, später jederzeit änderbar
+- Saugroboter komplett: Steuern, Programme, Saugkraft, Wassermenge, Karten, Station, Fragen und Wartung, je nachdem, was dein Gerät kann
+- Musik: „Nächstes Lied“, „Was läuft gerade“, „Ton aus“, gemeint ist immer das Gerät, das gerade spielt
+- Energie: Solarleistung, Verbrauch, Speicher, Netz und „Lohnt sich jetzt die Waschmaschine“
+- Termine und Müll: „Welche Tonne kommt morgen raus“, „Was steht heute an“
+- Durchsagen: „Sag allen, das Essen ist fertig“ an Nachrichten-Dienste, Textfelder, MQTT, Skripte und Satelliten
+- Kategorien: Befehle in der Liste zusammenfassen und ein- und ausklappen, auf Wunsch mit Vorschlägen
+- Speichern meldet keinen Konflikt mehr, wenn genau dieser Stand schon gespeichert ist
+
 ## 2.5.0
 - Stichwörter je Befehl: Kommen alle vor, startet der Befehl, egal was drumherum steht. Genauere Befehle gehen vor, „nicht“ und „kein“ verhindern den Start
 - Füllwörter wie „bitte“ und „jetzt“ gelten in allen Sätzen, änderbar in den Einstellungen

@@ -46,3 +46,13 @@ Wähle keine Stichwörter wie „Licht“: Damit würdest du auch die eingebaute
 
 ## Räume saugen
 Ordne einmalig in den Einstellungen des Saugroboters (Zahnrad) die Segmente den Bereichen zu. Danach legst du über „Befehl hinzufügen“ und „Räume saugen“ die Befehle an.
+
+## Befehlspakete
+Unter „Befehl hinzufügen“ und „Befehlspakete“ legst du viele Befehle auf einmal an. Sätze, die es schon gibt, werden ausgelassen. Öffnest du ein Paket erneut, ersetzt es seine eigenen Befehle.
+
+**Saugroboter komplett:** Sprachwerk zeigt nur, was dein Gerät in Home Assistant anbietet. Dort ausgeschaltete Entitäten fehlen. Die Stationsbefehle für Roborock (absaugen, Mopp waschen, trocknen) gehen direkt an das Gerät. Ob sie wirken, hängt vom Modell ab.
+
+**Durchsage:** Bei MQTT gibst du Topic und Inhalt an, `{text}` wird durch die Nachricht ersetzt. Vorgeschlagen werden Topics aus deinen vorhandenen Automationen und Skripten.
+
+## Kategorien
+Trage beim Befehl eine Kategorie ein, zum Beispiel „Licht“. Befehle mit derselben Kategorie stehen dann in der Liste zusammen und lassen sich ausklappen. Mit „Kategorien“ unter der Liste bearbeitest du alle auf einmal und lässt dir Vorschläge machen. Ohne Kategorien bleibt die Liste, wie sie ist.

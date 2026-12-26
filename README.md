@@ -8,7 +8,7 @@ Baue deine Sprachbefehle für Home Assistant grafisch: Satz eintippen oder einsp
 
 - **Befehle als Ablauf:** mehrere Schritte nacheinander oder gleichzeitig, mit Wartezeiten und eigenen Antworten
 - **Freier sprechen:** Synonyme, Füllwörter wie „bitte“ und „jetzt“ sowie Stichwörter, die einen Befehl auslösen
-- **Fertige Vorlagen:** alle Befehle für ein Gerät auf einmal, einzelne Räume saugen, Szenen, Tagesbericht, Wecker und Erinnerungen
+- **Fertige Vorlagen:** alle Befehle für ein Gerät auf einmal, Saugroboter, Musik, Energie, Termine und Müll, Durchsagen, Szenen, Tagesbericht, Wecker und Erinnerungen
 - **Prüfen ohne Risiko:** Sätze ausprobieren und den Ablauf simulieren, bevor ein Gerät schaltet
 - **Absicherung:** Rückfrage, Zeitfenster, Rückgängig und automatische Sicherungen
 - **Protokoll:** zeigt nicht verstandene Sätze und macht daraus auf Wunsch einen Befehl
