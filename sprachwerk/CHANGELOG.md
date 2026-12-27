@@ -1,3 +1,12 @@
+## 2.6.1
+- Speech-to-Phrase wird nach dem Speichern zuverlässiger neu gestartet: Sprachwerk findet die App selbst und versucht einen zweiten Weg, wenn der erste scheitert
+- Nach dem Neustart siehst du, wann die Sätze fertig gelernt sind
+- Ist ein Neustart ausgefallen, wird er beim nächsten Speichern nachgeholt
+- Neuer Knopf „Sätze neu lernen“ in den Einstellungen
+- Paket „Termine und Müll“: „Welcher Müll ist diese Woche dran“
+- Befehlspakete behalten Satzvarianten, die es noch nicht gibt, statt den ganzen Satz auszulassen
+- Beschreibung nennt Speech-to-Phrase und Piper
+
 ## 2.6.0
 - Befehlspakete: viele passende Befehle auf einmal, später jederzeit änderbar
 - Saugroboter komplett: Steuern, Programme, Saugkraft, Wassermenge, Karten, Station, Fragen und Wartung, je nachdem, was dein Gerät kann

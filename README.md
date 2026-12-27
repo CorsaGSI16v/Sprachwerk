@@ -15,7 +15,10 @@ Baue deine Sprachbefehle für Home Assistant grafisch: Satz eintippen oder einsp
 
 ## Voraussetzungen
 
-- ein eingerichteter Sprachassistent in Home Assistant, zum Beispiel mit Speech-to-Phrase und Piper
+- ein eingerichteter Sprachassistent in Home Assistant. Empfohlen für einen schnellen Betrieb ohne Internet:
+  - **[Speech-to-Phrase](https://github.com/OHF-Voice/speech-to-phrase)** erkennt, was du sagst. Es versteht nur Sätze, die es gelernt hat. Sprachwerk startet es nach dem Speichern neu, damit es deine Sätze lernt.
+  - **[Piper](https://github.com/OHF-Voice/piper1-gpl)** spricht die Antworten
+  - Beide installierst du in Home Assistant unter Einstellungen > Apps > App-Store und wählst sie dann in deinem Sprachassistenten aus
 - in der `configuration.yaml`:
 
 ```yaml

@@ -33,6 +33,8 @@ FILE = CONFIG / "packages" / "sprachbefehle.yaml"
 BACKUPS = DATA / "sicherungen"
 LOGFILE = DATA / "protokoll.json"
 AUDIO = DATA / "aufnahmen"
+PENDING = DATA / "neu_lernen"
+TRAIN = Path(os.environ.get("TRAIN_DIR", "/share/speech-to-phrase/train"))
 RECORDINGS = Path(os.environ.get("RECORDINGS_DIR", "/share/assist_pipeline"))
 KEEP = 30
 LOCK = threading.Lock()
@@ -118,24 +120,66 @@ def check():
     return ha("POST", "/config/core/check_config", timeout=180)
 
 
-def restart_stp():
-    opt = options()
-    if not opt.get("speech_to_phrase_neu_starten", True):
-        return False, "Automatischer Neustart ist ausgeschaltet. Starte Speech-to-Phrase selbst neu."
-    slug = opt.get("speech_to_phrase_slug")
+def supervisor(endpoint, method="get", timeout=60):
+    """Anfrage an den Supervisor über Home Assistant. Braucht keine zusätzlichen Rechte für das Addon."""
+    return ws_ask({"type": "supervisor/api", "endpoint": endpoint, "method": method, "timeout": timeout})[0]
+
+
+def find_stp():
+    """Kennung der App Speech-to-Phrase. None, wenn sie sicher nicht installiert ist."""
+    slug = str(options().get("speech_to_phrase_slug") or "").strip()
+    if slug:
+        return slug
+    try:
+        apps = (supervisor("/addons") or {}).get("addons")
+    except Exception:  # noqa: BLE001 - dann gilt der übliche Name
+        apps = None
+    if not apps:
+        return "core_speech-to-phrase"
+    hit = [a["slug"] for a in apps if "speech-to-phrase" in re.sub(r"[ _]", "-", f"{a.get('slug')} {a.get('name')}".lower())]
+    return next((h for h in hit if h.startswith("core_")), hit[0] if hit else None)
+
+
+def restart_stp(manual=False):
+    """Startet Speech-to-Phrase neu, damit es die Sätze lernt. Gibt (ok, Text, Startzeit) zurück."""
+    PENDING.touch()
+    if not manual and not options().get("speech_to_phrase_neu_starten", True):
+        return False, "Automatischer Neustart ist ausgeschaltet. Starte Speech-to-Phrase selbst neu oder nutze „Sätze neu lernen“ in den Einstellungen.", 0
+    slug = find_stp()
     if not slug:
-        found = template("{% for s in states.update if 'speech-to-phrase' in (s.attributes.title or s.name) | lower "
-                         "%}{{ s.attributes.entity_picture }} {% endfor %}")
-        m = re.search(r"/(?:addons|apps)/([a-z0-9_-]+)/", str(found))
-        slug = m.group(1) if m else "core_speech-to-phrase"
+        PENDING.unlink(missing_ok=True)
+        return True, ("Die App Speech-to-Phrase ist nicht installiert. Läuft sie auf einem anderen Gerät, starte sie dort neu. "
+                       "Mit einer anderen Spracherkennung wie Whisper ist kein Neustart nötig."), 0
+    since, why = time.time(), []
     services = next((d["services"] for d in ha("GET", "/services") if d["domain"] == "hassio"), {})
-    if "app_restart" in services:
-        ha("POST", "/services/hassio/app_restart", {"app": slug}, 180)
-    elif "addon_restart" in services:
-        ha("POST", "/services/hassio/addon_restart", {"addon": slug}, 180)
-    else:
-        return False, "Neustart nicht möglich. Starte Speech-to-Phrase selbst neu."
-    return True, "Speech-to-Phrase neu gestartet. Es lernt die Sätze jetzt, das dauert einen Moment."
+    for name, field in (("app_restart", "app"), ("addon_restart", "addon")):
+        if name in services:
+            try:
+                ha("POST", "/services/hassio/" + name, {field: slug}, 180)
+                PENDING.unlink(missing_ok=True)
+                return True, "Speech-to-Phrase neu gestartet", since
+            except Problem as e:
+                why.append(str(e))
+            break
+    try:
+        if supervisor(f"/addons/{slug}/restart", "post", 180) is not None:
+            PENDING.unlink(missing_ok=True)
+            return True, "Speech-to-Phrase neu gestartet", since
+    except Exception as e:  # noqa: BLE001
+        why.append(str(e))
+    return False, f"Speech-to-Phrase ({slug}) ließ sich nicht neu starten. Starte es unter Einstellungen > Apps selbst neu. " + " ".join(why)[:300], 0
+
+
+def trained(since):
+    """Schaut in den Trainingsordner von Speech-to-Phrase. Die Datei training_info.json entsteht erst, wenn das Lernen fertig ist."""
+    try:
+        dirs = [d for d in TRAIN.iterdir() if d.is_dir() and ((d / "training_info.json").exists() or (d / "sentences.yaml").exists())]
+    except OSError:
+        dirs = []
+    age = lambda f: f.stat().st_mtime if f.exists() else 0  # noqa: E731
+    done = [age(d / "training_info.json") for d in dirs]
+    busy = any(age(d / "sentences.yaml") > since - 2 and not age(d / "training_info.json") for d in dirs)
+    return {"known": bool(dirs), "done": bool(done) and max(done) > since and not busy, "last": int(max(done, default=0)), "pending": PENDING.exists()}
 
 
 def save(body):
@@ -199,12 +243,14 @@ def save(body):
                 "ein und starte Home Assistant neu.")])
     except Problem as e:
         steps.append([False, "Gespeichert, aber nicht neu geladen. " + str(e)])
-    if body.get("train"):
+    since = 0
+    if body.get("train") or PENDING.exists():
         try:
-            steps.append(list(restart_stp()))
+            ok, msg, since = restart_stp()
+            steps.append([ok, msg])
         except Problem as e:
             steps.append([False, "Speech-to-Phrase wurde nicht neu gestartet. " + str(e)])
-    return {"rev": new, "steps": steps}
+    return {"rev": new, "steps": steps, "since": since}
 
 
 def entities():
@@ -258,9 +304,9 @@ def ws_ask(*kinds):
         if json.loads(ws.recv(timeout=20))["type"] != "auth_ok":
             raise Problem("Anmeldung an Home Assistant fehlgeschlagen.", 502)
         for n, kind in enumerate(kinds, 1):
-            ws.send(json.dumps({"id": n, "type": kind}))
+            ws.send(json.dumps({"id": n, **(kind if isinstance(kind, dict) else {"type": kind})}))
             while True:
-                m = json.loads(ws.recv(timeout=30))
+                m = json.loads(ws.recv(timeout=200))
                 if m.get("id") == n and m["type"] == "result":
                     out.append(m.get("result") if m["success"] else None)
                     break
@@ -552,6 +598,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, robot(parse_qs(u.query).get("entity", [""])[0]))
             elif p == "api/energy":
                 self.reply(200, energy())
+            elif p == "api/trained":
+                self.reply(200, trained(float(parse_qs(u.query).get("since", ["0"])[0] or 0)))
             elif p == "api/topics":
                 self.reply(200, topics())
             elif p == "api/log":
@@ -580,6 +628,10 @@ class Handler(BaseHTTPRequestHandler):
             p = urlparse(self.path).path.lstrip("/")
             if p == "api/save":
                 self.reply(200, save(body))
+            elif p == "api/train":
+                with LOCK:
+                    ok, msg, since = restart_stp(True)
+                self.reply(200, {"ok": ok, "text": msg, "since": since})
             elif p == "api/report":
                 self.reply(200, report(body))
             elif p == "api/snapshot":

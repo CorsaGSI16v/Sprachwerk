@@ -13,7 +13,7 @@ In der `configuration.yaml`:
 1. Der alte Stand wird gesichert (die letzten 30 bleiben erhalten).
 2. Home Assistant prüft die Konfiguration. Bei einem Fehler kommt der alte Stand zurück.
 3. Automationen und Skripte werden neu geladen.
-4. Speech-to-Phrase wird neu gestartet, aber nur wenn sich Sätze geändert haben.
+4. Speech-to-Phrase wird neu gestartet, wenn sich Sätze geändert haben oder der letzte Neustart ausgefallen ist. Sprachwerk zeigt dir, wann die Sätze gelernt sind. Von Hand geht es in den Einstellungen mit „Sätze neu lernen“.
 
 ## Optionen
 - `speech_to_phrase_neu_starten`: automatischen Neustart ein- oder ausschalten.
