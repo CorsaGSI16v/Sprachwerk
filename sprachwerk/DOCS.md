@@ -56,3 +56,12 @@ Unter „Befehl hinzufügen“ und „Befehlspakete“ legst du viele Befehle au
 
 ## Kategorien
 Trage beim Befehl eine Kategorie ein, zum Beispiel „Licht“. Befehle mit derselben Kategorie stehen dann in der Liste zusammen und lassen sich ausklappen. Mit „Kategorien“ unter der Liste bearbeitest du alle auf einmal und lässt dir Vorschläge machen. Ohne Kategorien bleibt die Liste, wie sie ist.
+
+## Top-Liste am Dashboard
+Unter „Nutzung und Dashboard“ wählst du Top 5 oder Top 10 und die Arten, die vorkommen sollen. Die Arten sind deine Kategorien. Kopiere die Karte ins Dashboard. Dort schaltest du mit `select.sprachbefehle_top_art` und `select.sprachbefehle_top_anzahl` um. Änderst du die Einstellung in Sprachwerk, gilt wieder diese.
+
+## Startpaket
+Nach der Installation enthält Sprachwerk nur das Paket „Plaudern“. Es gilt, sobald du speicherst. Brauchst du es nicht, lösche die Befehle.
+
+## Nachrichten
+Unter „Befehlspakete“ und „Nachrichten“ trägst du RSS-Feeds ein. Home Assistant ruft sie alle 15 Minuten ab, Nabu liest die Schlagzeilen vor. Beim ersten Mal musst du Home Assistant einmal neu starten. Dabei erfährt der Anbieter des Feeds wie beim Öffnen seiner Webseite deine Internetadresse.

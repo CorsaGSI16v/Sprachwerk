@@ -1,3 +1,15 @@
+## 2.8.0
+- Neues Paket „Nachrichten“: Nabu liest Schlagzeilen aus RSS-Feeds vor. Vorschläge sind dabei, eigene Feeds kannst du eintragen
+
+## 2.7.1
+- Nach einer Neuinstallation ist das Startpaket „Plaudern“ dabei: 25 Fragen mit zufälligen Antworten, ganz ohne Geräte. Vorhandene Befehle bleiben unverändert
+- „Plaudern“ gibt es auch unter „Befehlspakete“
+
+## 2.7.0
+- Top-Liste: Wähle, welche Arten von Befehlen vorkommen, zum Beispiel nur Musik und Licht
+- Art und Top 5 oder Top 10 lassen sich direkt am Dashboard umschalten. Kopiere dafür die Karte einmal neu
+- Befehle, die ein Wort aus dem gesprochenen Satz brauchen, erscheinen nicht mehr als Knopf
+
 ## 2.6.1
 - Speech-to-Phrase wird nach dem Speichern zuverlässiger neu gestartet: Sprachwerk findet die App selbst und versucht einen zweiten Weg, wenn der erste scheitert
 - Nach dem Neustart siehst du, wann die Sätze fertig gelernt sind

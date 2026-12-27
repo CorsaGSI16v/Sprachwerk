@@ -226,6 +226,13 @@ def save(body):
                 steps.append([True, "Zählung, Dashboard-Knöpfe und Erinnerungen aktualisiert"])
             elif want:
                 steps.append([False, "Für Zählung, Dashboard-Knöpfe und Erinnerungen starte Home Assistant einmal neu. Danach nicht mehr nötig."])
+        news = 'unique_id: "sprachbefehle_editor_nachricht_'
+        if news in text or news in (old or ""):
+            if any(d["domain"] == "rest" and "reload" in d["services"] for d in ha("GET", "/services")):
+                ha("POST", "/services/rest/reload")
+                steps.append([True, "Nachrichten neu abgerufen"])
+            elif news in text:
+                steps.append([False, "Für die Nachrichten starte Home Assistant einmal neu. Danach nicht mehr nötig."])
         hub = re.sub(r"[^\w-]", "", str(body.get("hub", "")))
         state = ""
         for _ in range(5):
