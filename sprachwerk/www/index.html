@@ -810,7 +810,7 @@ const trainKey=x=>{const h=hub(load(x));return JSON.stringify(arr(h?.triggers??h
 $('save').onclick=()=>{const n=issues.filter(x=>x.length).length;const go=async()=>{
     const text=exportText(),snap=last,ck=trainKey(text),train=ck!==savedCmds;
     show(el('h2',{},'Speichern'),el('p',{},'Home Assistant prüft die Konfiguration. Das kann einen Moment dauern.'),el('progress'));
-    try{const x=await api('save',{yaml:text,rev,hub:String(hub(doc).id||''),train});rev=x.rev;saved=snap;savedCmds=ck;store.set('sb-draft','');render();
+    try{const x=await api('save',{yaml:text,rev,hub:String(hub(doc).id||''),train});rev=x.rev;saved=snap;savedCmds=ck;if(/mit einer anderen Version|Willkommen bei/.test($('warn').textContent))$('warn').hidden=true;store.set('sb-draft','');render();
       const bad=x.steps.some(q=>!q[0]);show(el('h2',{},bad?'Gespeichert, mit Hinweisen':'Gespeichert'),el('ul',{className:'steps'},x.steps.map(([ok,t])=>el('li',{className:ok?'':'no'},t)),x.since?trainWatch(x.since):null,train||x.since?null:el('li',{},'Sätze unverändert, ein Neustart von Speech-to-Phrase ist nicht nötig')),el('div',{className:'btns'},btn('Fertig',close,'main'),x.since?null:btn('Sätze trotzdem neu lernen',trainNow)))
     }catch(e){show(el('h2',{},'Nicht gespeichert'),el('p',{className:'note'},e.message),el('div',{className:'btns'},btn('Schließen',close)))}};
   n?show(el('h2',{},'Trotzdem speichern?'),el('p',{},n+(n===1?' Befehl hat':' Befehle haben')+' noch Hinweise.'),el('div',{className:'btns'},btn('Hinweise ansehen',()=>$('checkall').onclick(),'main'),btn('Trotzdem speichern',go),btn('Abbrechen',close))):go()};
@@ -1211,14 +1211,15 @@ function theme(){let c=null;try{if(parent!==window)c=getComputedStyle(parent.doc
 theme();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
 try{if(parent!==window)new MutationObserver(theme).observe(parent.document.documentElement,{attributes:true,attributeFilter:['style']})}catch{}
 const warn=(...k)=>{$('warn').replaceChildren(...k);$('warn').hidden=false};
-(async()=>{let st;doc=emptyDoc();
+(async()=>{let st,altStand=false;doc=emptyDoc();
   try{st=await api('state')}catch(e){blocked=true;last=dump(doc);warn(e.message);return render()}
   rev=st.rev;
-  if(st.yaml!==null){try{doc=normalise(load(st.yaml));savedCmds=trainKey(st.yaml);saved=!renamed&&savedCmds===trainKey(exportText())?dump(doc):null}catch(e){blocked=true;last=dump(doc);warn('sprachbefehle.yaml ist nicht lesbar und wird deshalb nicht überschrieben: '+e.message.split('\n')[0]+'. Repariere die Datei oder lade eine Sicherung.');return render()}}
+  if(st.yaml!==null){try{doc=normalise(load(st.yaml));savedCmds=trainKey(st.yaml);const gleich=JSON.stringify(load(st.yaml))===JSON.stringify(load(exportText()));saved=!renamed&&gleich?dump(doc):null;altStand=!gleich}catch(e){blocked=true;last=dump(doc);warn('sprachbefehle.yaml ist nicht lesbar und wird deshalb nicht überschrieben: '+e.message.split('\n')[0]+'. Repariere die Datei oder lade eine Sicherung.');return render()}}
   last=dump(doc);const d=store.get('sb-draft');
   if(d&&store.get('sb-base')===rev&&d!==last){try{doc=normalise(load(d));hist.push(last);last=dump(doc);toast('Nicht gespeicherte Änderungen wiederhergestellt.')}catch{}}
   const neu=st.yaml===null&&!cmds().length;if(neu){starter();last=dump(doc);saved=null;savedCmds=''}
   if(!st.packages)warn('Home Assistant bindet noch keine Paketdateien ein. Trage in der configuration.yaml unter ',el('code',{},'homeassistant:'),' die Zeile ',el('code',{},'packages: !include_dir_named packages'),' ein und starte Home Assistant neu.');
+  if(altStand&&$('warn').hidden)warn('Diese Datei wurde mit einer anderen Version von Sprachwerk gespeichert. Klicke einmal auf „Speichern“, damit alle Funktionen in Home Assistant ankommen.');
   if(neu&&$('warn').hidden)warn('Willkommen bei Sprachwerk. Zum Start ist das Paket „Plaudern“ dabei. Klicke auf „Speichern“, dann kannst du „Wie geht es dir“ fragen. Eigene Befehle legst du mit „Befehl hinzufügen“ an.');
   if(cmds().length&&!neu&&!hasVol()&&!store.get('sb-novol')&&$('warn').hidden)warn('Es gibt noch keine Lautstärke-Befehle. ',btn('Gerät auswählen',()=>{volumeFor()},'main'),' ',btn('Nicht mehr fragen',()=>{$('warn').hidden=true;store.set('sb-novol','1')}));
   render();try{await loadDevices();render()}catch(e){toast('Geräte nicht geladen. '+e.message)}

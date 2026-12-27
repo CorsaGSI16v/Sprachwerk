@@ -1,3 +1,6 @@
+## 2.8.1
+- Nach einem Update lässt sich „Speichern“ anklicken, auch wenn du nichts geändert hast. Ein Hinweis erinnert daran, damit neue Knöpfe und Auswahlfelder in Home Assistant ankommen
+
 ## 2.8.0
 - Neues Paket „Nachrichten“: Nabu liest Schlagzeilen aus RSS-Feeds vor. Vorschläge sind dabei, eigene Feeds kannst du eintragen
 
