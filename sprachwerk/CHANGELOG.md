@@ -1,3 +1,7 @@
+## 2.9.1
+- Neu bei jedem Befehl: „Antwort vom Skript“. Ein Skript in Home Assistant bekommt den Rest des Satzes und liefert den Text, den Nabu vorliest
+- Sätze mit sehr vielen Kombinationen zeigen seltener unnötige Hinweise
+
 ## 2.9.0
 - Neu: Ereignisse. Abläufe starten jetzt auch ohne Satz, wenn ein Gerät oder Sensor etwas meldet, zu einer Uhrzeit oder bei Sonnenauf- und -untergang. Zu finden unter „Befehl hinzufügen“ → „Bei einem Ereignis“
 - Beim Speichern werden Template-Sensoren und Nachrichten nur noch neu geladen, wenn sich dort etwas geändert hat. Andere Automationen lösen dadurch seltener versehentlich aus

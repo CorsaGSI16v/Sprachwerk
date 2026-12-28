@@ -58,6 +58,11 @@ Die Schritte funktionieren wie bei einem Sprachbefehl. In Ansagen und Nachrichte
 
 War ein Gerät nur kurz nicht verfügbar, löst seine Rückkehr nichts aus. Ereignisse stehen in der eigenen Automation „Sprachbefehle Ereignisse“. Für Alarme, auf die du dich verlassen musst, reicht eine Ansage allein nicht aus.
 
+## Antwort vom Skript
+Mit dem Häkchen „Antwort vom Skript“ übergibt ein Befehl den Rest des Satzes an ein Skript in Home Assistant. Das Skript gibt mit `stop` und `response_variable` ein Feld `text` zurück, und Nabu liest es vor. „Diese Wörter am Anfang weglassen“ entfernt den festen Teil, aus „Notiz Milch kaufen“ wird dann „Milch kaufen“. Zahlen rund um „Uhr“ werden zu Ziffern.
+
+Ein Satz wie `Notiz {text}` nimmt beliebigen Text an. Das funktioniert beim Tippen sowie mit Whisper oder einer Cloud-Erkennung. Speech-to-Phrase kennt nur feste Sätze, dort musst du die Möglichkeiten auflisten, zum Beispiel `Notiz (Milch|Brot|Eier) kaufen`.
+
 ## Überschneidungen
 Unter „Befehle prüfen“ öffnet „Überschneidungen anzeigen“ einen Vergleich aller aktiven Befehle:
 
