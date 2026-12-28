@@ -1,5 +1,5 @@
 name: Sprachwerk
-version: "2.8.1"
+version: "2.8.2"
 slug: sprachwerk
 description: Sprachbefehle grafisch anlegen, prüfen und direkt in Home Assistant speichern
 arch:

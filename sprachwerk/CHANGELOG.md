@@ -1,3 +1,8 @@
+## 2.8.2
+- Neu: Timer. „Stelle einen Timer auf zehn Minuten“, „Wie lange läuft der Timer noch“, „Timer aus“. Gehört zu „Timer, Wecker und Erinnerungen“ in den Einstellungen, mehrere Timer gleichzeitig sind möglich
+- Neu unter „Befehle prüfen“: „Überschneidungen anzeigen“. Du siehst, welche Sätze mehrere Befehle starten, welche leicht zu verwechseln sind und welche Stichwörter wohin führen. Wörter und Sätze kannst du dort direkt ausprobieren
+- Energie: Der Überblick nennt jetzt auch den Ertrag von heute und hört zusätzlich auf „Solarbericht“ und „Status der Solaranlage“
+
 ## 2.8.1
 - Nach einem Update lässt sich „Speichern“ anklicken, auch wenn du nichts geändert hast. Ein Hinweis erinnert daran, damit neue Knöpfe und Auswahlfelder in Home Assistant ankommen
 

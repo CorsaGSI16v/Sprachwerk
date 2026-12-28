@@ -44,6 +44,19 @@ Speech-to-Phrase erkennt nur Sätze, die es gelernt hat. Freie Wörter um ein St
 
 Wähle keine Stichwörter wie „Licht“: Damit würdest du auch die eingebauten Sätze von Home Assistant abfangen.
 
+## Timer
+Schalte in den Einstellungen „Timer, Wecker und Erinnerungen“ ein und speichere. Nabu versteht dann „Stelle einen Timer auf zehn Minuten“, „Zehn Minuten Timer“, „Wie lange läuft der Timer noch“ und „Timer aus“. Ist die Zeit um, meldet er sich an dem Satelliten, an dem der Timer gestellt wurde, bis zu fünfmal. „Timer aus“ beendet eine laufende Meldung. Klingelt nichts, löscht es alle Timer. Die Meldung kann einige Sekunden später kommen.
+
+## Überschneidungen
+Unter „Befehle prüfen“ öffnet „Überschneidungen anzeigen“ einen Vergleich aller aktiven Befehle:
+
+- **Wort oder Satz prüfen:** zeigt, welcher Befehl startet und welche Befehle das Wort enthalten.
+- **Gleiche Sätze:** Der Satz gehört zu mehreren Befehlen. In der Regel starten dann alle.
+- **Leicht zu verwechseln:** Die Sätze unterscheiden sich nur in einem ähnlich klingenden oder kurzen Wort.
+- **Stichwörter:** welches Stichwort welchen Befehl startet und welche Befehle vorgehen.
+
+Verglichen werden die Befehle in Sprachwerk, nicht die mitgelieferten Sätze von Home Assistant.
+
 ## Räume saugen
 Ordne einmalig in den Einstellungen des Saugroboters (Zahnrad) die Segmente den Bereichen zu. Danach legst du über „Befehl hinzufügen“ und „Räume saugen“ die Befehle an.
 
