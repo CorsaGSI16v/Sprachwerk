@@ -41,7 +41,8 @@ LOCK = threading.Lock()
 TYPES = {".html": "text/html", ".js": "text/javascript"}
 DOMAINS = ["light", "switch", "cover", "climate", "media_player", "scene", "script", "vacuum", "select",
            "button", "fan", "remote", "input_boolean", "assist_satellite", "sensor", "binary_sensor",
-           "weather", "number", "input_number", "camera", "calendar", "notify", "text", "input_text"]
+           "weather", "number", "input_number", "camera", "calendar", "notify", "text", "input_text",
+           "event", "person", "device_tracker", "lock", "alarm_control_panel", "timer", "input_select"]
 
 
 class Problem(Exception):
@@ -182,6 +183,12 @@ def trained(since):
     return {"known": bool(dirs), "done": bool(done) and max(done) > since and not busy, "last": int(max(done, default=0)), "pending": PENDING.exists()}
 
 
+def section(text, key):
+    """Ein Abschnitt der Paketdatei als Text, zum Vergleichen."""
+    m = re.search(rf"^{key}:.*\n(?:[ \-#].*\n|\n)*", (text or "") + "\n", re.M)
+    return m.group(0).strip() if m else ""
+
+
 def save(body):
     text = body.get("yaml")
     if not isinstance(text, str) or not text.strip():
@@ -220,14 +227,15 @@ def save(body):
         steps.append([True, "Automationen und Skripte neu geladen"])
         mark = 'unique_id: "sprachbefehle_editor_'
         want = mark in text
-        if want or mark in (old or ""):
+        # Neu laden macht alle Template-Sensoren kurz unverfügbar, deshalb nur bei echten Änderungen.
+        if (want or mark in (old or "")) and section(text, "template") != section(old, "template"):
             if any(d["domain"] == "template" and "reload" in d["services"] for d in ha("GET", "/services")):
                 ha("POST", "/services/template/reload")
                 steps.append([True, "Zählung, Dashboard-Knöpfe und Erinnerungen aktualisiert"])
             elif want:
                 steps.append([False, "Für Zählung, Dashboard-Knöpfe und Erinnerungen starte Home Assistant einmal neu. Danach nicht mehr nötig."])
         news = 'unique_id: "sprachbefehle_editor_nachricht_'
-        if news in text or news in (old or ""):
+        if (news in text or news in (old or "")) and section(text, "rest") != section(old, "rest"):
             if any(d["domain"] == "rest" and "reload" in d["services"] for d in ha("GET", "/services")):
                 ha("POST", "/services/rest/reload")
                 steps.append([True, "Nachrichten neu abgerufen"])
@@ -273,7 +281,7 @@ def attributes(entity):
     if not re.fullmatch(r"[a-z_]+\.[a-z0-9_]+", entity):
         raise Problem("Ungültiger Gerätename.")
     a = ha("GET", "/states/" + entity).get("attributes", {})
-    return {k: a[k] for k in ("source_list", "sound_mode_list", "options", "device_class", "zaehler", "liste") if a.get(k)}
+    return {k: a[k] for k in ("source_list", "sound_mode_list", "options", "device_class", "zaehler", "liste", "event_types") if a.get(k)}
 
 
 def snapshot(body):
@@ -401,6 +409,17 @@ def rooms():
     vac = next((d["services"] for d in ha("GET", "/services") if d["domain"] == "vacuum"), {})
     return {"areas": sorted(areas, key=lambda a: a[1].lower()) if isinstance(areas, list) else [],
             "modes": modes if isinstance(modes, list) else [], "can": "clean_area" in vac}
+
+
+def run_script(body):
+    """Startet die Schritte eines Ereignisses zum Ausprobieren, nur eigene Skripte."""
+    name = str(body.get("script", ""))
+    if not re.fullmatch(r"sprache_[a-z0-9_]+", name):
+        raise Problem("Ungültiger Name.")
+    values = {k: str(body.get(k, ""))[:200] for k in ("geraet", "wert")}
+    ha("POST", "/services/script/turn_on", {"entity_id": "script." + name,
+                                            "variables": {"zahl": "", "satz": "", "satellit": "", **values}})
+    return {"ok": True}
 
 
 def try_out(body):
@@ -648,6 +667,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, {"ok": True})
             elif p == "api/test":
                 self.reply(200, try_out(body))
+            elif p == "api/run":
+                self.reply(200, run_script(body))
             else:
                 self.reply(404, {"error": "Nicht gefunden"})
         self.handle_safe(run)

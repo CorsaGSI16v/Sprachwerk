@@ -47,6 +47,17 @@ Wähle keine Stichwörter wie „Licht“: Damit würdest du auch die eingebaute
 ## Timer
 Schalte in den Einstellungen „Timer, Wecker und Erinnerungen“ ein und speichere. Nabu versteht dann „Stelle einen Timer auf zehn Minuten“, „Zehn Minuten Timer“, „Wie lange läuft der Timer noch“ und „Timer aus“. Ist die Zeit um, meldet er sich an dem Satelliten, an dem der Timer gestellt wurde, bis zu fünfmal. „Timer aus“ beendet eine laufende Meldung. Klingelt nichts, löscht es alle Timer. Die Meldung kann einige Sekunden später kommen.
 
+## Ereignisse
+„Befehl hinzufügen“ → „Bei einem Ereignis“ startet einen Ablauf ohne gesprochenen Satz. Auslöser sind:
+
+- **Gerät oder Sensor:** zum Beispiel wenn es klingelt, ein Fenster seit zehn Minuten offen ist oder ein Messwert über eine Grenze steigt
+- **Uhrzeit:** täglich oder an bestimmten Wochentagen
+- **Sonnenaufgang oder Sonnenuntergang:** auch einige Minuten davor oder danach
+
+Die Schritte funktionieren wie bei einem Sprachbefehl. In Ansagen und Nachrichten kannst du `{{ geraet }}` und `{{ wert }}` verwenden. Zusätzlich gibt es ein Zeitfenster und eine Pause, damit ein Ereignis nicht zu oft auslöst. „Simulieren“ zeigt den Ablauf und kann ihn zum Testen starten.
+
+War ein Gerät nur kurz nicht verfügbar, löst seine Rückkehr nichts aus. Ereignisse stehen in der eigenen Automation „Sprachbefehle Ereignisse“. Für Alarme, auf die du dich verlassen musst, reicht eine Ansage allein nicht aus.
+
 ## Überschneidungen
 Unter „Befehle prüfen“ öffnet „Überschneidungen anzeigen“ einen Vergleich aller aktiven Befehle:
 

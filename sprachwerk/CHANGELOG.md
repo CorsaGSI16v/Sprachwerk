@@ -1,3 +1,7 @@
+## 2.9.0
+- Neu: Ereignisse. Abläufe starten jetzt auch ohne Satz, wenn ein Gerät oder Sensor etwas meldet, zu einer Uhrzeit oder bei Sonnenauf- und -untergang. Zu finden unter „Befehl hinzufügen“ → „Bei einem Ereignis“
+- Beim Speichern werden Template-Sensoren und Nachrichten nur noch neu geladen, wenn sich dort etwas geändert hat. Andere Automationen lösen dadurch seltener versehentlich aus
+
 ## 2.8.2
 - Neu: Timer. „Stelle einen Timer auf zehn Minuten“, „Wie lange läuft der Timer noch“, „Timer aus“. Gehört zu „Timer, Wecker und Erinnerungen“ in den Einstellungen, mehrere Timer gleichzeitig sind möglich
 - Neu unter „Befehle prüfen“: „Überschneidungen anzeigen“. Du siehst, welche Sätze mehrere Befehle starten, welche leicht zu verwechseln sind und welche Stichwörter wohin führen. Wörter und Sätze kannst du dort direkt ausprobieren
