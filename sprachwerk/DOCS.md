@@ -63,6 +63,9 @@ Mit dem Häkchen „Antwort vom Skript“ übergibt ein Befehl den Rest des Satz
 
 Ein Satz wie `Notiz {text}` nimmt beliebigen Text an. Das funktioniert beim Tippen sowie mit Whisper oder einer Cloud-Erkennung. Speech-to-Phrase kennt nur feste Sätze, dort musst du die Möglichkeiten auflisten, zum Beispiel `Notiz (Milch|Brot|Eier) kaufen`.
 
+## Zahlen als Ziffern
+Freie Spracherkennungen wie Whisper schreiben „Radio auf 30 %“ statt „Radio auf dreißig Prozent“. Mit „Zahlen auch als Ziffern verstehen“ in den Einstellungen gilt beides, ohne dass du Sätze ändern musst. Schreibe Zahlen in Sätzen weiterhin als Wort. Für Speech-to-Phrase ist das nicht nötig und verlängert nur das Lernen.
+
 ## Überschneidungen
 Unter „Befehle prüfen“ öffnet „Überschneidungen anzeigen“ einen Vergleich aller aktiven Befehle:
 

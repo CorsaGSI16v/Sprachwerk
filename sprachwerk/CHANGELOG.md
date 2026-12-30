@@ -1,3 +1,6 @@
+## 2.10.0
+- Neu in den Einstellungen: „Zahlen auch als Ziffern verstehen“. Alle Sätze, Timer und Wecker nehmen dann auch „30“, „30 %“, „80er“ und „16:30 Uhr“ an. Gedacht für freie Spracherkennungen wie Whisper
+
 ## 2.9.1
 - Neu bei jedem Befehl: „Antwort vom Skript“. Ein Skript in Home Assistant bekommt den Rest des Satzes und liefert den Text, den Nabu vorliest
 - Sätze mit sehr vielen Kombinationen zeigen seltener unnötige Hinweise
