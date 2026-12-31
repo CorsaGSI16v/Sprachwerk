@@ -6,4 +6,5 @@ WORKDIR /app
 RUN pip install --no-cache-dir websockets==15.0.1
 COPY server.py /app/
 COPY www /app/www
+COPY agent /app/agent
 CMD ["python3", "-u", "/app/server.py"]

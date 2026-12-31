@@ -66,6 +66,18 @@ Ein Satz wie `Notiz {text}` nimmt beliebigen Text an. Das funktioniert beim Tipp
 ## Zahlen als Ziffern
 Freie Spracherkennungen wie Whisper schreiben „Radio auf 30 %“ statt „Radio auf dreißig Prozent“. Mit „Zahlen auch als Ziffern verstehen“ in den Einstellungen gilt beides, ohne dass du Sätze ändern musst. Schreibe Zahlen in Sätzen weiterhin als Wort. Für Speech-to-Phrase ist das nicht nötig und verlängert nur das Lernen.
 
+## Ähnliche Sätze
+
+Freie Spracherkennungen verhören sich leicht, zum Beispiel „Wie spät ist das“ statt „Wie spät ist es“. Mit „Ähnliche Sätze erkennen“ in den Einstellungen findet Nabu trotzdem den richtigen Befehl:
+
+1. Schalter einschalten und speichern.
+2. Home Assistant einmal neu starten. Etwa eine halbe Minute später richtet sich „Sprachwerk“ unter Einstellungen > Geräte & Dienste selbst ein. Fehlt der Eintrag, füge ihn dort über „Integration hinzufügen“ hinzu.
+3. Unter Einstellungen > Sprachassistenten deinen Assistenten öffnen und als Unterhaltungsagent „Sprachwerk“ wählen.
+
+Genaue Sätze und die eingebauten Befehle von Home Assistant kommen immer zuerst. Erst wenn beides nicht passt, wird gesucht. Unterscheiden sich zwei Befehle kaum, passiert lieber nichts. Zahlen, Tage und Wörter wie an, aus, lauter oder nicht müssen genau stimmen. Sätze mit freiem Text wie „Termin {text}“ sind nicht dabei.
+
+Sprachwerk legt dafür `custom_components/sprachwerk` und `sprachwerk_saetze.json` im Konfigurationsordner an. Zum Entfernen schaltest du den Schalter aus, wählst im Sprachassistenten wieder „Home Assistant“, löschst den Eintrag unter Geräte & Dienste und danach den Ordner.
+
 ## Überschneidungen
 Unter „Befehle prüfen“ öffnet „Überschneidungen anzeigen“ einen Vergleich aller aktiven Befehle:
 

@@ -183,6 +183,75 @@ def trained(since):
     return {"known": bool(dirs), "done": bool(done) and max(done) > since and not busy, "last": int(max(done, default=0)), "pending": PENDING.exists()}
 
 
+SENTENCES = CONFIG / "sprachwerk_saetze.json"
+AGENT = CONFIG / "custom_components" / "sprachwerk"
+
+
+def agent_files():
+    """Den Gesprächsagenten nach Home Assistant kopieren. True, wenn sich etwas geändert hat."""
+    src, changed = Path(__file__).parent / "agent", False
+    for f in sorted(src.rglob("*")):
+        if not f.is_file() or "__pycache__" in f.parts:
+            continue
+        to = AGENT / f.relative_to(src)
+        new = f.read_bytes()
+        if not to.exists() or to.read_bytes() != new:
+            to.parent.mkdir(parents=True, exist_ok=True)
+            to.write_bytes(new)
+            changed = True
+    return changed
+
+
+def agent_there():
+    return str(template("{{ integration_entities('sprachwerk') | list | count }}")).strip() not in ("0", "")
+
+
+def agent_setup():
+    """Eintrag anlegen. Geht erst, wenn Home Assistant nach dem Kopieren neu gestartet wurde."""
+    if agent_there():
+        return True
+    try:
+        r = ha("POST", "/config/config_entries/flow", {"handler": "sprachwerk", "show_advanced_options": False})
+    except Exception:
+        return False
+    return bool(r) and r.get("type") in ("create_entry", "abort")
+
+
+def agent_later():
+    """Nach einem Neustart von Home Assistant die Einrichtung selbst abschließen."""
+    while True:
+        try:
+            if SENTENCES.exists():
+                agent_files()
+                if agent_setup():
+                    time.sleep(3600)
+        except Exception as e:
+            print("Ähnlichkeitssuche:", e)
+        time.sleep(30)
+
+
+def similar(data):
+    """Satzliste ablegen und den Agenten einrichten, oder beides ruhen lassen."""
+    if not data:
+        if SENTENCES.exists():
+            SENTENCES.unlink()
+            return [[True, "Ähnlichkeitssuche ausgeschaltet"]]
+        return []
+    if not isinstance(data, dict) or not isinstance(data.get("s"), list):
+        return [[False, "Die Ähnlichkeitssuche bekam keine Sätze."]]
+    tmp = SENTENCES.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+    tmp.replace(SENTENCES)
+    changed = agent_files()
+    if agent_setup():
+        steps = [[True, f"Ähnlichkeitssuche mit {len(data['s'])} Sätzen aktualisiert"]]
+        if changed:
+            steps.append([False, "Die Ähnlichkeitssuche hat eine neue Fassung. Starte Home Assistant bei Gelegenheit neu."])
+        return steps
+    return [[False, "Für die Ähnlichkeitssuche starte Home Assistant einmal neu. Wähle danach unter Einstellungen > Sprachassistenten "
+                    "bei deinem Assistenten als Unterhaltungsagent „Sprachwerk“."]]
+
+
 def section(text, key):
     """Ein Abschnitt der Paketdatei als Text, zum Vergleichen."""
     m = re.search(rf"^{key}:.*\n(?:[ \-#].*\n|\n)*", (text or "") + "\n", re.M)
@@ -221,6 +290,10 @@ def save(body):
         new = rev(text)
 
     # Ab hier ist gespeichert. Fehler werden gemeldet, aber nicht mehr zurückgerollt.
+    try:
+        steps += similar(body.get("saetze"))
+    except (OSError, Problem) as e:
+        steps.append([False, "Die Ähnlichkeitssuche ließ sich nicht einrichten. " + str(e)])
     try:
         ha("POST", "/services/script/reload")
         ha("POST", "/services/automation/reload")
@@ -686,5 +759,6 @@ if __name__ == "__main__":
         threading.Thread(target=LOG.run, daemon=True).start()
     else:
         LOG.problem = "Das Protokoll ist nicht verfügbar, ein Baustein fehlt."
+    threading.Thread(target=agent_later, daemon=True).start()
     print("Sprachwerk läuft. Datei:", FILE)
     ThreadingHTTPServer(("", port), Handler).serve_forever()

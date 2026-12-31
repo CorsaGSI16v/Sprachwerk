@@ -1,3 +1,6 @@
+## 2.11.0
+- Neu in den Einstellungen: „Ähnliche Sätze erkennen“. Passt kein Satz genau, nimmt der Unterhaltungsagent „Sprachwerk“ den ähnlichsten. Bei Zahlen und Wörtern wie an, aus, heute oder lauter rät er nie. Braucht einmalig einen Neustart von Home Assistant
+
 ## 2.10.0
 - Neu in den Einstellungen: „Zahlen auch als Ziffern verstehen“. Alle Sätze, Timer und Wecker nehmen dann auch „30“, „30 %“, „80er“ und „16:30 Uhr“ an. Gedacht für freie Spracherkennungen wie Whisper
 
