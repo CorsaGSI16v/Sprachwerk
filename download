@@ -1,0 +1,5 @@
+# Private Dateien nie hochladen
+*sprachbefehle*.yaml
+secrets.yaml
+*.zip
+__pycache__/
